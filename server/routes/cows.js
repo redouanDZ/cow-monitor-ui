@@ -1,0 +1,284 @@
+import express from 'express';
+import crypto from 'crypto';
+import db, { logAudit } from '../database.js';
+import { 
+  analyzeEstrus, 
+  predictHealthRisks, 
+  predictCalvingOnset, 
+  detectEarlyLameness 
+} from '../ai/predictiveEngine.js';
+import {
+  validateIdParam,
+  validateCreateCow,
+  validateCreateNote,
+  handleRouteError
+} from '../middleware/validation.js';
+import { requirePermission } from '../middleware/auth.js';
+import { PERMISSIONS } from '../auth/permissions.js';
+
+const router = express.Router();
+
+export function createCowsRouter(broadcast) {
+  // GET /api/cows - List all cows in the active farm
+  router.get('/', (req, res) => {
+    try {
+      const farmId = req.farmId || 'farm-default';
+
+      const cows = db.prepare(`
+        SELECT 
+          id,
+          tag_number as tagNumber,
+          name,
+          breed,
+          barn_group as "group",
+          status,
+          status_label as statusLabel,
+          birth_date as birthDate,
+          lactation_number as lactationNumber,
+          days_in_milk as daysInMilk,
+          daily_milk_yield as dailyMilkYield,
+          device_id as deviceId,
+          collar_battery as collarBattery,
+          signal_rssi as signalRssi,
+          temperature,
+          rumination,
+          activity_index as activityIndex,
+          health_score as healthScore,
+          estrus_probability as estrusProbability,
+          last_check as lastCheck
+        FROM cows
+        WHERE farm_id = ?
+        ORDER BY 
+          CASE status
+          WHEN 'treatment' THEN 1
+          WHEN 'estrus' THEN 2
+          ELSE 3
+        END,
+        tag_number ASC
+      `).all(farmId);
+
+      return res.json({ success: true, cows });
+    } catch (err) {
+      return handleRouteError(res, err, 'تعذر جلب قائمة الأبقار');
+    }
+  });
+
+  // GET /api/cows/:id - Detailed 360 profile with history and notes (Isolated per farm)
+  router.get('/:id', validateIdParam('id'), (req, res) => {
+    try {
+      const farmId = req.farmId || 'farm-default';
+
+      const cow = db.prepare(`
+        SELECT 
+          id,
+          tag_number as tagNumber,
+          name,
+          breed,
+          barn_group as "group",
+          status,
+          status_label as statusLabel,
+          birth_date as birthDate,
+          lactation_number as lactationNumber,
+          days_in_milk as daysInMilk,
+          daily_milk_yield as dailyMilkYield,
+          device_id as deviceId,
+          collar_battery as collarBattery,
+          signal_rssi as signalRssi,
+          temperature,
+          rumination,
+          activity_index as activityIndex,
+          health_score as healthScore,
+          estrus_probability as estrusProbability,
+          last_check as lastCheck
+        FROM cows
+        WHERE id = ? AND farm_id = ?
+      `).get(req.params.id, farmId);
+
+      // Return 404 (Not Found) rather than 403 to prevent resource enumeration
+      if (!cow) {
+        return res.status(404).json({ success: false, error: 'البقرة المطلوبة غير موجودة في هذه المزرعة' });
+      }
+
+      // Fetch 24h history for this cow & farm
+      const history = db.prepare(`
+        SELECT 
+          strftime('%H:%M', recorded_at) as time,
+          temperature as temp,
+          rumination,
+          activity_index as activity
+        FROM telemetry_records
+        WHERE cow_id = ? AND farm_id = ?
+        ORDER BY recorded_at DESC
+        LIMIT 12
+      `).all(cow.id, farmId);
+
+      // Fetch medical notes
+      const notes = db.prepare(`
+        SELECT id, author, note as text, strftime('%Y-%m-%d %H:%M', created_at) as date
+        FROM medical_notes
+        WHERE cow_id = ? AND farm_id = ?
+        ORDER BY created_at DESC
+      `).all(cow.id, farmId);
+
+      cow.history = history.reverse();
+      cow.notes = notes;
+
+      // Run Comprehensive AI Predictive Analysis
+      cow.aiPredictions = {
+        estrus: analyzeEstrus(cow),
+        healthRisk: predictHealthRisks(cow),
+        calving: predictCalvingOnset(cow),
+        lameness: detectEarlyLameness(cow)
+      };
+
+      return res.json({ success: true, cow });
+    } catch (err) {
+      return handleRouteError(res, err, 'تعذر جلب ملف البقرة');
+    }
+  });
+
+  // POST /api/cows - Register new cow and pair with ESP32 collar
+  router.post('/', requirePermission(PERMISSIONS.ADD_COW), validateCreateCow, (req, res) => {
+    try {
+      const farmId = req.farmId || 'farm-default';
+      const {
+        tagNumber,
+        name,
+        breed,
+        group,
+        deviceId
+      } = req.body;
+
+      const id = `cow-${tagNumber}`;
+      const devId = deviceId || `ESP32-CM-${tagNumber}`;
+
+      const insert = db.prepare(`
+        INSERT INTO cows (
+          id, tag_number, name, breed, barn_group, status, status_label,
+          device_id, collar_battery, signal_rssi, temperature, rumination, activity_index, farm_id
+        ) VALUES (
+          ?, ?, ?, ?, ?, 'lactating', 'حلوب نشطة',
+          ?, 100, -55, 38.5, 480, 100, ?
+        )
+      `);
+
+      insert.run(id, tagNumber, name, breed || 'هولشتاين (Holstein)', group || 'حظيرة الحليب (أ)', devId, farmId);
+
+      // توليد مفتاح تشفير عشوائي آمن خاص بهذا الطوق
+      const collarSecretKey = crypto.randomBytes(32).toString('hex');
+
+      // Pair or create device with unique secret_key and farm_id
+      db.prepare(`
+        INSERT INTO devices (id, device_id, battery_level, signal_rssi, status, cow_id, secret_key, farm_id)
+        VALUES (?, ?, 100, -55, 'online', ?, ?, ?)
+        ON CONFLICT(device_id) DO UPDATE SET 
+          cow_id = excluded.cow_id, 
+          status = 'online',
+          farm_id = excluded.farm_id,
+          secret_key = COALESCE(devices.secret_key, excluded.secret_key)
+      `).run(`dev-${tagNumber}`, devId, id, collarSecretKey, farmId);
+
+      logAudit(req.user?.id, farmId, 'REGISTER_COW', 'cow', id, { tagNumber, name, deviceId: devId }, req.ip);
+
+      if (broadcast) {
+        broadcast({ event: 'COW_ADDED', data: { id, tagNumber, name, deviceId: devId, farmId } }, farmId);
+      }
+
+      return res.status(201).json({
+        success: true,
+        cowId: id,
+        deviceId: devId,
+        secretKey: collarSecretKey,
+        message: 'تم تسجيل البقرة وربط الطوق بنجاح'
+      });
+    } catch (err) {
+      if (err.message && err.message.includes('UNIQUE constraint failed')) {
+        return res.status(409).json({ success: false, error: 'رقم القرط مسجل مسبقاً' });
+      }
+      return handleRouteError(res, err, 'حدث خطأ أثناء تسجيل البقرة');
+    }
+  });
+
+  // PUT /api/cows/:id - Update cow basic info (name, group, breed, status)
+  router.put('/:id', requirePermission(PERMISSIONS.EDIT_COW), validateIdParam('id'), (req, res) => {
+    try {
+      const farmId = req.farmId || 'farm-default';
+      const cow = db.prepare('SELECT id FROM cows WHERE id = ? AND farm_id = ?').get(req.params.id, farmId);
+
+      if (!cow) {
+        return res.status(404).json({ success: false, error: 'البقرة غير موجودة' });
+      }
+
+      const { name, group, breed, status } = req.body || {};
+
+      db.prepare(`
+        UPDATE cows SET
+          name = COALESCE(?, name),
+          barn_group = COALESCE(?, barn_group),
+          breed = COALESCE(?, breed),
+          status = COALESCE(?, status),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND farm_id = ?
+      `).run(name, group, breed, status, cow.id, farmId);
+
+      logAudit(req.user?.id, farmId, 'UPDATE_COW', 'cow', cow.id, req.body, req.ip);
+
+      return res.json({ success: true, message: 'تم تحديث بيانات البقرة بنجاح' });
+    } catch (err) {
+      return handleRouteError(res, err, 'تعذر تحديث بيانات البقرة');
+    }
+  });
+
+  // DELETE /api/cows/:id - Remove cow
+  router.delete('/:id', requirePermission(PERMISSIONS.EDIT_COW), validateIdParam('id'), (req, res) => {
+    try {
+      const farmId = req.farmId || 'farm-default';
+      const cow = db.prepare('SELECT id, tag_number, name FROM cows WHERE id = ? AND farm_id = ?').get(req.params.id, farmId);
+
+      if (!cow) {
+        return res.status(404).json({ success: false, error: 'البقرة غير موجودة' });
+      }
+
+      db.prepare('DELETE FROM cows WHERE id = ? AND farm_id = ?').run(cow.id, farmId);
+      logAudit(req.user?.id, farmId, 'DELETE_COW', 'cow', cow.id, { tagNumber: cow.tag_number, name: cow.name }, req.ip);
+
+      if (broadcast) {
+        broadcast({ event: 'COW_DELETED', data: { id: cow.id, farmId } }, farmId);
+      }
+
+      return res.json({ success: true, message: 'تم حذف البقرة بنجاح' });
+    } catch (err) {
+      return handleRouteError(res, err, 'تعذر حذف البقرة');
+    }
+  });
+
+  // POST /api/cows/:id/notes - Add veterinary note (Author taken securely from session)
+  router.post('/:id/notes', requirePermission(PERMISSIONS.WRITE_MEDICAL_NOTES), validateIdParam('id'), validateCreateNote, (req, res) => {
+    try {
+      const farmId = req.farmId || 'farm-default';
+      const cow = db.prepare('SELECT id FROM cows WHERE id = ? AND farm_id = ?').get(req.params.id, farmId);
+
+      if (!cow) {
+        return res.status(404).json({ success: false, error: 'البقرة غير موجودة' });
+      }
+
+      const { text } = req.body;
+      // Do NOT trust author sent from client - derive strictly from authenticated user
+      const author = req.user?.name || req.user?.email || req.trustedAuthor || 'الطبيب البيطري المعتمد';
+
+      const ins = db.prepare(`
+        INSERT INTO medical_notes (cow_id, farm_id, author, note)
+        VALUES (?, ?, ?, ?)
+      `);
+      const result = ins.run(cow.id, farmId, author, text);
+
+      logAudit(req.user?.id, farmId, 'ADD_MEDICAL_NOTE', 'medical_note', String(result.lastInsertRowid), { cowId: cow.id, author }, req.ip);
+
+      return res.status(201).json({ success: true, noteId: result.lastInsertRowid });
+    } catch (err) {
+      return handleRouteError(res, err, 'تعذر تسجيل الملاحظة الطبية');
+    }
+  });
+
+  return router;
+}

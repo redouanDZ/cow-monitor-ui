@@ -1,0 +1,243 @@
+import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { Html5Qrcode } from 'html5-qrcode';
+import { X, Camera, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { sound } from '../services/soundAlerts';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
+
+export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
+  const modalRef = useRef(null);
+  const [errorMsg, setErrorMsg] = useState(null);
+  const [notFoundMsg, setNotFoundMsg] = useState(null);
+  const [scannedResult, setScannedResult] = useState(null);
+  const scannerRef = useRef(null);
+  const isStoppingRef = useRef(false);
+
+  const safeStopScanner = useCallback(async () => {
+    if (scannerRef.current && !isStoppingRef.current) {
+      isStoppingRef.current = true;
+      try {
+        if (scannerRef.current.isScanning) {
+          await scannerRef.current.stop();
+        }
+        scannerRef.current.clear();
+      } catch (err) {
+        console.warn('Scanner stop warning:', err);
+      } finally {
+        scannerRef.current = null;
+        isStoppingRef.current = false;
+      }
+    }
+  }, []);
+
+  const handleClose = useCallback(async () => {
+    await safeStopScanner();
+    onClose();
+  }, [safeStopScanner, onClose]);
+
+  useModalAccessibility({ isOpen: true, onClose: handleClose, modalRef });
+
+  const handleTagDetected = useCallback((rawText) => {
+    sound.playScanBeep();
+    setScannedResult(rawText);
+    setNotFoundMsg(null);
+
+    // Extract digits or tag pattern
+    const matchedNumber = rawText.replace(/\D/g, '');
+    const foundCow = cows.find(c => c.tagNumber === matchedNumber || rawText.includes(c.tagNumber));
+
+    if (foundCow) {
+      setTimeout(async () => {
+        await safeStopScanner();
+        onSelectCow(foundCow);
+        onClose();
+      }, 700);
+    } else {
+      // In-UI notification instead of blocking alert()
+      setNotFoundMsg(`تم مسح الكود: "${rawText}"، لكن لم يتم العثور على بقرة مسجلة بهذا الرقم.`);
+      setTimeout(() => setNotFoundMsg(null), 5000);
+    }
+  }, [cows, onClose, onSelectCow, safeStopScanner]);
+
+  useEffect(() => {
+    const readerId = "cow-qr-reader";
+    let html5QrCode = null;
+
+    async function startScanner() {
+      try {
+        html5QrCode = new Html5Qrcode(readerId);
+        scannerRef.current = html5QrCode;
+
+        const config = {
+          fps: 10,
+          qrbox: { width: 250, height: 250 },
+          aspectRatio: 1.0
+        };
+
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          config,
+          (decodedText) => {
+            handleTagDetected(decodedText);
+          },
+          () => {}
+        );
+      } catch (err) {
+        console.warn("Camera start failed, showing fallback:", err);
+        setErrorMsg("تعذر فتح الكاميرا (يرجى السماح بالوصول للكاميرا أو استخدام الاختيار السريع أدناه).");
+      }
+    }
+
+    startScanner();
+
+    return () => {
+      safeStopScanner();
+    };
+  }, [handleTagDetected, safeStopScanner]);
+
+  const handleManualSelect = async (cow) => {
+    sound.playScanBeep();
+    await safeStopScanner();
+    onSelectCow(cow);
+    onClose();
+  };
+
+  return (
+    <div className="modal-overlay" onClick={handleClose} style={{ zIndex: 9999 }}>
+      <div 
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="camera-scanner-title"
+        className="modal-content" 
+        onClick={(e) => e.stopPropagation()} 
+        style={{ maxWidth: '480px', textAlign: 'center', padding: '24px', direction: 'rtl' }}
+      >
+        {/* Header */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)' }}>
+            <Camera size={22} />
+            <h3 id="camera-scanner-title" style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>
+              ماسح قرط البقرة الميداني (QR / Barcode)
+            </h3>
+          </div>
+          <button 
+            type="button"
+            onClick={handleClose} 
+            className="action-btn" 
+            aria-label="إغلاق النافذة"
+            style={{ minHeight: '44px', minWidth: '44px', padding: '10px' }}
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
+          وجّه كاميرا الهاتف نحو قرط أذن البقرة لمسح الرمز وفتح ملفها الحيوي 360° فوراً.
+        </p>
+
+        {/* Camera Video Viewport */}
+        <div style={{
+          position: 'relative',
+          borderRadius: 'var(--radius-md)',
+          overflow: 'hidden',
+          background: '#0f172a',
+          minHeight: '260px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxShadow: 'inset 0 0 20px rgba(0,0,0,0.6)'
+        }}>
+          <div id="cow-qr-reader" style={{ width: '100%' }}></div>
+
+          {scannedResult && (
+            <div style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              background: 'rgba(5, 150, 105, 0.95)',
+              color: 'white',
+              padding: '12px 24px',
+              borderRadius: '24px',
+              fontWeight: 'bold',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              boxShadow: '0 8px 25px rgba(0,0,0,0.3)',
+              zIndex: 10
+            }}>
+              <CheckCircle2 size={20} />
+              <span>تم التعرف: {scannedResult}</span>
+            </div>
+          )}
+        </div>
+
+        {/* In-UI Notification for Unrecognized Tags (Replaces alert()) */}
+        {notFoundMsg && (
+          <div style={{
+            marginTop: '16px',
+            padding: '12px',
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            borderRadius: 'var(--radius-sm)',
+            color: '#b45309',
+            fontSize: '13px',
+            fontWeight: '600',
+            textAlign: 'right',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <AlertCircle size={18} style={{ flexShrink: 0 }} />
+            <span>{notFoundMsg}</span>
+          </div>
+        )}
+
+        {/* Camera Permission / Error message */}
+        {errorMsg && (
+          <div style={{
+            marginTop: '16px',
+            padding: '12px',
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            borderRadius: 'var(--radius-sm)',
+            color: '#b91c1c',
+            fontSize: '12px',
+            textAlign: 'right',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <AlertCircle size={18} style={{ flexShrink: 0 }} />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Quick Fallback Tags Picker */}
+        <div style={{ marginTop: '20px', borderTop: '1px solid var(--border-card)', paddingTop: '16px' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-dim)', marginBottom: '10px' }}>
+            أو اختر بقرة من الحظيرة مباشرة للمعاينة:
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
+            {cows.slice(0, 5).map(cow => (
+              <button
+                key={cow.id}
+                onClick={() => handleManualSelect(cow)}
+                className="action-btn"
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 'bold',
+                  background: cow.status === 'treatment' ? '#fee2e2' : (cow.status === 'estrus' ? '#fef3c7' : '#f1f5f9'),
+                  color: cow.status === 'treatment' ? '#b91c1c' : (cow.status === 'estrus' ? '#b45309' : '#0f172a'),
+                  padding: '6px 12px'
+                }}
+              >
+                #{cow.tagNumber} ({cow.name})
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

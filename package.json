@@ -1,0 +1,47 @@
+{
+  "name": "cowmonitorui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "server": "node server/index.js",
+    "create-admin": "node server/scripts/create_admin.js",
+    "simulate:collars": "node server/collar_simulator.js",
+    "build": "vite build",
+    "lint": "oxlint",
+    "test:security": "node server/tests/security.test.js",
+    "test:lora": "node server/tests/lora_hardware.test.js",
+    "test:ai": "node server/tests/ai_advanced.test.js",
+    "test:e2e": "node server/tests/e2e_integration_audit.js",
+    "test:auth": "node server/tests/auth_rbac.test.js",
+    "test:stage2": "node server/tests/telemetry_stage2.test.js",
+    "test:reviews": "node server/tests/alert_reviews_accuracy.test.js",
+    "test:stage6": "node server/tests/stage6_comprehensive.test.js",
+    "test:visual": "node server/tests/visual_responsiveness.test.js",
+    "test:all": "npm run test:security && npm run test:ai && npm run test:lora && npm run test:stage2 && npm run test:e2e && npm run test:auth && npm run test:reviews && npm run test:stage6",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.1",
+    "helmet": "^8.3.0",
+    "html5-qrcode": "^2.3.8",
+    "lucide-react": "^1.61.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "oxlint": "^1.88.0",
+    "playwright": "^1.64.1",
+    "vite": "^8.3.4"
+  }
+}

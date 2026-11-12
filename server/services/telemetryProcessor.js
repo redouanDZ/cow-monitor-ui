@@ -1,0 +1,302 @@
+/**
+ * 🩺 CowMonitor Shared Telemetry Rules Engine (Wi-Fi & LoRa)
+ * -----------------------------------------------------------
+ * محرك موحد لقواعد الإنذار المبكر (حمى، شبق، هبوط بطارية، تحديث ملف البقرة، وبث الأحداث)
+ * يُستدعى بالتساوي لكل من أطواق Wi-Fi وأطواق LoRa دون تكرار للكود.
+ */
+
+import db from '../database.js';
+
+export function processCowTelemetry({
+  cow,
+  deviceId,
+  tempVal,
+  rumVal,
+  actVal,
+  batVal,
+  rssiVal,
+  _recordedAt,
+  targetFarmId,
+  broadcast,
+  networkMode = 'Wi-Fi'
+}) {
+  if (!cow) {
+    return {
+      cowAssigned: false,
+      triggeredAlert: null
+    };
+  }
+
+  // 1. Fetch farm settings & versioned rule configurations (Production + Shadow Mode)
+  const settings = db.prepare('SELECT * FROM farm_settings WHERE farm_id = ?').get(targetFarmId) || {
+    fever_threshold: 39.3,
+    rumination_min_threshold: 320
+  };
+
+  let activeRules = [];
+  try {
+    activeRules = db.prepare('SELECT * FROM rule_configurations WHERE farm_id = ? AND is_active = 1').all(targetFarmId);
+  } catch {
+    // fallback if table is newly migrating
+  }
+
+  if (!activeRules || activeRules.length === 0) {
+    activeRules = [
+      {
+        version: 'v2.4-production',
+        name: 'قواعد الإنتاج الميداني',
+        is_shadow: 0,
+        fever_threshold: settings.fever_threshold || 39.3,
+        rumination_drop_min: settings.rumination_min_threshold || 320,
+        estrus_activity_min: 210,
+        estrus_rumination_max: 360,
+        battery_warning_threshold: 15
+      },
+      {
+        version: 'v3.0-shadow-experimental',
+        name: 'قواعد تجريبية فائقة الحساسية',
+        is_shadow: 1,
+        fever_threshold: 39.1,
+        rumination_drop_min: 340,
+        estrus_activity_min: 190,
+        estrus_rumination_max: 380,
+        battery_warning_threshold: 15
+      }
+    ];
+  }
+
+  let newStatus = cow.status;
+  let newStatusLabel = cow.status_label;
+  let estrusProb = cow.estrus_probability;
+  let healthScore = cow.health_score || 95;
+  let triggeredAlert = null;
+
+  // Process all versioned rule sets (Production and Shadow Mode)
+  for (const rule of activeRules) {
+    const isShadow = Boolean(rule.is_shadow);
+    const ruleVer = rule.version || (isShadow ? 'v3.0-shadow-experimental' : 'v2.4-production');
+    const feverThresh = rule.fever_threshold || settings.fever_threshold || 39.3;
+    const estrusActMin = rule.estrus_activity_min || 210;
+    const estrusRumMax = rule.estrus_rumination_max || 360;
+    const batThresh = rule.battery_warning_threshold || 15;
+
+    // Rule A: Fever / Illness detection
+    if (tempVal !== null && tempVal >= feverThresh) {
+      if (!isShadow) {
+        newStatus = 'treatment';
+        newStatusLabel = 'تحت العلاج (اشتباه حمى)';
+        healthScore = Math.max(30, 100 - Math.round((tempVal - feverThresh) * 35));
+      }
+
+      const existingAlert = db.prepare(`
+        SELECT id FROM alerts WHERE cow_id = ? AND type = 'fever' AND rule_version = ? AND acknowledged = 0 AND farm_id = ?
+      `).get(cow.id, ruleVer, targetFarmId);
+
+      if (!existingAlert) {
+        const featuresSnapshot = JSON.stringify({
+          temperature: tempVal,
+          threshold: feverThresh,
+          rumination: rumVal,
+          activity: actVal,
+          networkMode,
+          ruleVersion: ruleVer,
+          isShadow
+        });
+        const alertRes = db.prepare(`
+          INSERT INTO alerts (cow_id, tag_number, cow_name, type, severity, title, description, action_tip, farm_id, rule_version, features_snapshot, is_shadow)
+          VALUES (?, ?, ?, 'fever', 'critical', ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          cow.id,
+          cow.tag_number,
+          cow.name,
+          `${isShadow ? '[Shadow Mode] ' : ''}ارتفاع في درجة الحرارة (${tempVal}°C)`,
+          `سجل طوق ${deviceId} (${networkMode}) تجاوز عتبة الحمى (${feverThresh}°C) بقواعد ${rule.name || ruleVer}.`,
+          isShadow ? 'تنبيه صامت للمقارنة والتقييم السريري من قبل الطبيب دون إظهاره للفلاح.' : 'عزل البقرة فوراً وفحصها من قبل الطبيب البيطري لتجنب انتشار العدوى.',
+          targetFarmId,
+          ruleVer,
+          featuresSnapshot,
+          isShadow ? 1 : 0
+        );
+
+        const createdAlertObj = {
+          id: alertRes.lastInsertRowid,
+          cowId: cow.id,
+          type: 'fever',
+          severity: 'critical',
+          title: `${isShadow ? '[Shadow Mode] ' : ''}ارتفاع في درجة الحرارة (${tempVal}°C)`,
+          ruleVersion: ruleVer,
+          isShadow,
+          featuresSnapshot
+        };
+
+        if (!isShadow) {
+          triggeredAlert = createdAlertObj;
+        } else if (broadcast) {
+          broadcast({ event: 'NEW_SHADOW_ALERT', data: createdAlertObj }, targetFarmId);
+        }
+      }
+    } 
+    // Rule B: Estrus (Heat) Detection
+    else if (actVal !== null && rumVal !== null && actVal >= estrusActMin && rumVal <= estrusRumMax) {
+      const calcProb = Math.min(98, Math.round((actVal / 240) * 90));
+      if (!isShadow) {
+        newStatus = 'estrus';
+        newStatusLabel = 'فترة شبق (جاهزة للتلقيح)';
+        estrusProb = calcProb;
+      }
+
+      const existingAlert = db.prepare(`
+        SELECT id FROM alerts WHERE cow_id = ? AND type = 'estrus' AND rule_version = ? AND acknowledged = 0 AND farm_id = ?
+      `).get(cow.id, ruleVer, targetFarmId);
+
+      if (!existingAlert) {
+        const featuresSnapshot = JSON.stringify({
+          activityIndex: actVal,
+          activityThreshold: estrusActMin,
+          ruminationMinutes: rumVal,
+          ruminationMaxThreshold: estrusRumMax,
+          estrusProbability: calcProb,
+          temperature: tempVal,
+          networkMode,
+          ruleVersion: ruleVer,
+          isShadow
+        });
+        const alertRes = db.prepare(`
+          INSERT INTO alerts (cow_id, tag_number, cow_name, type, severity, title, description, action_tip, farm_id, rule_version, features_snapshot, is_shadow)
+          VALUES (?, ?, ?, 'estrus', 'warning', ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          cow.id,
+          cow.tag_number,
+          cow.name,
+          `${isShadow ? '[Shadow Mode] ' : ''}رصد ذروة شبق (احتمالية ${calcProb}%)`,
+          `قفزة حركة (${actVal} >= ${estrusActMin}) وهبوط اجترار (${rumVal} <= ${estrusRumMax}) بقواعد ${rule.name || ruleVer}.`,
+          isShadow ? 'تنبيه تجريبي صامت لاختبار حساسية كشف الشياع دون إزعاج الفلاح.' : 'النافذة المثالية للتلقيح الاصطناعي هي خلال الساعات الـ 12 القادمة.',
+          targetFarmId,
+          ruleVer,
+          featuresSnapshot,
+          isShadow ? 1 : 0
+        );
+
+        const createdAlertObj = {
+          id: alertRes.lastInsertRowid,
+          cowId: cow.id,
+          type: 'estrus',
+          severity: 'warning',
+          title: `${isShadow ? '[Shadow Mode] ' : ''}رصد ذروة شبق (احتمالية ${calcProb}%)`,
+          ruleVersion: ruleVer,
+          isShadow,
+          featuresSnapshot
+        };
+
+        if (!isShadow) {
+          triggeredAlert = createdAlertObj;
+        } else if (broadcast) {
+          broadcast({ event: 'NEW_SHADOW_ALERT', data: createdAlertObj }, targetFarmId);
+        }
+      }
+    }
+
+    // Rule C: Low Battery Detection (Only for production rule set to avoid duplicate hardware alerts)
+    if (!isShadow && batVal !== null && batVal <= batThresh) {
+      const existingBatAlert = db.prepare(`
+        SELECT id FROM alerts WHERE cow_id = ? AND type = 'battery' AND acknowledged = 0 AND farm_id = ?
+      `).get(cow.id, targetFarmId);
+
+      if (!existingBatAlert) {
+        const featuresSnapshot = JSON.stringify({
+          battery: batVal,
+          threshold: batThresh,
+          networkMode,
+          ruleVersion: ruleVer
+        });
+        const alertRes = db.prepare(`
+          INSERT INTO alerts (cow_id, tag_number, cow_name, type, severity, title, description, action_tip, farm_id, rule_version, features_snapshot, is_shadow)
+          VALUES (?, ?, ?, 'battery', 'warning', ?, ?, ?, ?, ?, ?, 0)
+        `).run(
+          cow.id,
+          cow.tag_number,
+          cow.name,
+          `انخفاض حرج في بطارية الطوق (${batVal}%)`,
+          `طوق البقرة ${cow.name} (${deviceId}) أوشك على النفاد (${networkMode}).`,
+          'يرجى استبدال أو إعادة شحن بطارية الطوق لضمان استمرار المراقبة.',
+          targetFarmId,
+          ruleVer,
+          featuresSnapshot
+        );
+
+        if (!triggeredAlert) {
+          triggeredAlert = {
+            id: alertRes.lastInsertRowid,
+            cowId: cow.id,
+            type: 'battery',
+            severity: 'warning',
+            title: `انخفاض حرج في بطارية الطوق (${batVal}%)`,
+            ruleVersion: ruleVer,
+            isShadow: false,
+            featuresSnapshot
+          };
+        }
+      }
+    }
+  }
+
+  // 5. Update Cow record strictly without fake fallbacks
+  db.prepare(`
+    UPDATE cows SET
+      temperature = COALESCE(?, temperature),
+      rumination = COALESCE(?, rumination),
+      activity_index = COALESCE(?, activity_index),
+      collar_battery = COALESCE(?, collar_battery),
+      signal_rssi = COALESCE(?, signal_rssi),
+      status = ?,
+      status_label = ?,
+      health_score = ?,
+      estrus_probability = ?,
+      last_check = ?,
+      updated_at = CURRENT_TIMESTAMP
+    WHERE id = ? AND farm_id = ?
+  `).run(
+    tempVal, rumVal, actVal, batVal, rssiVal,
+    newStatus, newStatusLabel, healthScore, estrusProb,
+    `الآن (${networkMode})`,
+    cow.id, targetFarmId
+  );
+
+  // 6. Broadcast Real-Time updates scoped to target farm
+  if (broadcast) {
+    broadcast({
+      event: 'TELEMETRY_UPDATE',
+      data: {
+        cowId: cow.id,
+        tagNumber: cow.tag_number,
+        temperature: tempVal !== null ? tempVal : cow.temperature,
+        rumination: rumVal !== null ? rumVal : cow.rumination,
+        activityIndex: actVal !== null ? actVal : cow.activity_index,
+        battery: batVal !== null ? batVal : cow.collar_battery,
+        rssi: rssiVal !== null ? rssiVal : cow.signal_rssi,
+        status: newStatus,
+        statusLabel: newStatusLabel,
+        healthScore,
+        estrusProbability: estrusProb,
+        networkMode,
+        lastCheck: `الآن (${networkMode})`
+      }
+    }, targetFarmId);
+
+    if (triggeredAlert) {
+      broadcast({
+        event: 'NEW_ALERT',
+        data: triggeredAlert
+      }, targetFarmId);
+    }
+  }
+
+  return {
+    cowAssigned: true,
+    triggeredAlert,
+    newStatus,
+    newStatusLabel,
+    healthScore,
+    estrusProb
+  };
+}
