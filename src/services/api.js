@@ -6,8 +6,13 @@
  * وقناة البث الحي لأطواق الـ ESP32 مع exponential backoff وإعادة جلب البيانات.
  */
 
-const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) 
-  ? import.meta.env.VITE_API_URL 
+const rawEnvApiUrl = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL)
+  ? String(import.meta.env.VITE_API_URL).trim().replace(/\/+$/, '')
+  : '';
+
+// ضمان اشتمال الرابط الأساسي على /api لتفادي أخطاء 404 في حال كُتب الرابط بدونه
+const API_BASE = rawEnvApiUrl
+  ? (rawEnvApiUrl.endsWith('/api') ? rawEnvApiUrl : `${rawEnvApiUrl}/api`)
   : '/api';
 
 let memoryAuthToken = null;
@@ -112,6 +117,12 @@ export async function apiRequest(endpoint, options = {}) {
 function getWebSocketUrl() {
   if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_WS_URL) {
     return import.meta.env.VITE_WS_URL;
+  }
+  // إذا كانت الواجهة تستهدف خادماً خارجياً (مثل Render)، نوجّه WebSocket إلى نفس الخادم
+  if (rawEnvApiUrl && rawEnvApiUrl.startsWith('http')) {
+    const wsProto = rawEnvApiUrl.startsWith('https:') ? 'wss:' : 'ws:';
+    let host = rawEnvApiUrl.replace(/^https?:\/\//, '').split('/')[0];
+    return `${wsProto}//${host}/ws`;
   }
   if (typeof window === 'undefined') {
     return '/ws';

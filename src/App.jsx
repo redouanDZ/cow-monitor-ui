@@ -600,6 +600,8 @@ export default function App() {
           {activeTab === 'devices' && (
             <DevicesView 
               devices={devices}
+              onAddCowClick={() => setIsAddCowOpen(true)}
+              onRefresh={() => loadBackendData(false)}
             />
           )}
 

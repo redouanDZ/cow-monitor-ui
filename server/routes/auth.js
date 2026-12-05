@@ -46,10 +46,11 @@ function checkLoginRateLimit(key) {
 // Cookie Options Helper
 function getSessionCookieOptions() {
   const isProd = process.env.NODE_ENV === 'production';
+  const sameSiteConfig = (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase();
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: 'lax',
+    sameSite: sameSiteConfig,
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days max age
   };

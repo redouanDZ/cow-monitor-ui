@@ -1,0 +1,43 @@
+name: CowMonitor CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    name: Lint, Build & Comprehensive Tests
+    runs-on: ubuntu-latest
+
+    env:
+      NODE_ENV: test
+      PORT: 5000
+      SESSION_SECRET: test-session-secret-at-least-32-chars-long-for-testing
+      FARM_SECRET_KEY: 9f8e7d6c5b4a3928170f1e2d3c4b5a69788796a5b4c3d2e1f001122334455667
+      LORA_GATEWAY_SECRET: 9f8e7d6c5b4a3928170f1e2d3c4b5a69788796a5b4c3d2e1f001122334455667
+      IOT_API_KEY: 9f8e7d6c5b4a3928170f1e2d3c4b5a69788796a5b4c3d2e1f001122334455667
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install Dependencies Cleanly
+        run: npm ci
+
+      - name: Run Linter (OxLint)
+        run: npm run lint
+
+      - name: Run Production Bundle Build (Vite)
+        run: npm run build
+
+      - name: Execute Full Automated Test Matrix
+        run: npm run test:all
+
