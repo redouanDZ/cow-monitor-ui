@@ -1,11 +1,12 @@
-// CowMonitor Smart PWA Service Worker
-const CACHE_NAME = 'cowmonitor-v2.0-precache';
+// BOVIMOOVE Smart PWA Service Worker
+const CACHE_NAME = 'bovimoove-v2.1-precache';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
   '/manifest.json',
   '/favicon.svg',
+  '/bovimoove-logo.svg',
   '/icon-192.png',
   '/icon-512.png',
   '/icon-192-maskable.png',

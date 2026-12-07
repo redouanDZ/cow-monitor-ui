@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, AlertCircle, CheckCircle2, UserPlus, Lock, User } from 'lucide-react';
+import { AlertCircle, CheckCircle2, UserPlus, Lock, User } from 'lucide-react';
 import { api } from '../services/api';
+import BrandLogo from './BrandLogo';
 
 export default function InviteAcceptView({ onDone }) {
   const [token] = useState(() => {
@@ -89,21 +90,11 @@ export default function InviteAcceptView({ onDone }) {
     }}>
       <div className="glass-card" style={{ width: '100%', maxWidth: '460px', padding: '32px' }}>
         <div style={{ textAlign: 'center', marginBottom: '22px' }}>
-          <div style={{
-            width: '56px',
-            height: '56px',
-            borderRadius: '16px',
-            background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#ffffff',
-            marginBottom: '12px'
-          }}>
-            <Activity size={28} />
+          <div style={{ display: 'inline-flex', justifyContent: 'center', marginBottom: '12px' }}>
+            <BrandLogo variant="mark" size={60} label="" />
           </div>
           <h1 style={{ fontSize: '22px', fontWeight: '800', margin: '0 0 6px 0' }}>
-            دعوة انضمام إلى CowMonitor
+            دعوة انضمام إلى BOVIMOOVE
           </h1>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
             تفعيل العضوية والوصول إلى بيانات المزرعة

@@ -25,6 +25,7 @@
   --text-inverse: #ffffff;
   
   /* Brand & Status Accents (Vibrant & Legible in Sunlight) */
+  --brand-wordmark: #047314;
   --primary: #059669;
   --primary-light: #ecfdf5;
   --primary-glow: rgba(5, 150, 105, 0.15);
@@ -93,6 +94,7 @@
   --text-dim: #94a3b8;
   --text-inverse: #0f172a;
   
+  --brand-wordmark: #80c041;
   --primary: #10b981;
   --primary-light: rgba(16, 185, 129, 0.15);
   --primary-glow: rgba(16, 185, 129, 0.25);

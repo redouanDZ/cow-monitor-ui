@@ -239,7 +239,7 @@ server.on('upgrade', (request, socket, head) => {
 wss.on('connection', (ws) => {
   ws.send(JSON.stringify({ 
     event: 'CONNECTED', 
-    message: 'متصل بسيرفر البث اللحظي الآمن لأطواق CowMonitor IoT',
+    message: 'متصل بسيرفر البث اللحظي الآمن لأطواق BOVIMOOVE IoT',
     farmId: ws.farmId
   }));
 
@@ -342,7 +342,7 @@ app.use('/api/export', createExportRouter());
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'online',
-    service: 'CowMonitor IoT Backend',
+    service: 'BOVIMOOVE IoT Backend',
     version: '2.0.0-multi-tenant-auth',
     timestamp: new Date().toISOString()
   });
@@ -390,7 +390,7 @@ const isDirectRun = process.argv[1] && (
 if (isDirectRun && process.env.NODE_ENV !== 'test') {
   server.listen(PORT, () => {
     console.log(`====================================================`);
-    console.log(`🐄 CowMonitor IoT Multi-Tenant Server Running on:`);
+    console.log(`🐄 BOVIMOOVE IoT Multi-Tenant Server Running on:`);
     console.log(`   👉 HTTP API:   http://localhost:${PORT}`);
     console.log(`   👉 WebSockets: ws://localhost:${PORT}/ws`);
     console.log(`   👉 IoT Ingest: POST http://localhost:${PORT}/api/telemetry/ingest`);

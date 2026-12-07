@@ -149,7 +149,7 @@ export function createExportRouter() {
 
       // Format CSV
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="cowmonitor_dataset_${farmId}_${Date.now()}.csv"`);
+      res.setHeader('Content-Disposition', `attachment; filename="bovimoove_dataset_${farmId}_${Date.now()}.csv"`);
 
       const csvHeader = [
         'record_type',

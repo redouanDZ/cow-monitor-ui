@@ -5,7 +5,7 @@ import path from 'path';
 
 function precachePlugin() {
   return {
-    name: 'cowmonitor-precache-plugin',
+    name: 'bovimoove-precache-plugin',
     writeBundle(options, bundle) {
       const distFiles = [
         '/',
@@ -13,6 +13,7 @@ function precachePlugin() {
         '/offline.html',
         '/manifest.json',
         '/favicon.svg',
+        '/bovimoove-logo.svg',
         '/icon-192.png',
         '/icon-512.png',
         '/icon-192-maskable.png',
@@ -32,8 +33,8 @@ function precachePlugin() {
         }
       }
 
-      const cacheVersion = `cowmonitor-build-${Date.now()}`;
-      const swCode = `// CowMonitor Smart PWA Service Worker (Auto-Generated Precache)
+      const cacheVersion = `bovimoove-build-${Date.now()}`;
+      const swCode = `// BOVIMOOVE Smart PWA Service Worker (Auto-Generated Precache)
 const CACHE_NAME = '${cacheVersion}';
 const PRECACHE_ASSETS = ${JSON.stringify(distFiles, null, 2)};
 

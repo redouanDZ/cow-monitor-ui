@@ -373,7 +373,7 @@ export const api = {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = `cowmonitor_dataset_${Date.now()}.csv`;
+      a.download = `bovimoove_dataset_${Date.now()}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Activity, Lock, Mail, Eye, EyeOff, LogIn, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, Eye, EyeOff, LogIn, AlertCircle, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import BrandLogo from './BrandLogo';
 
 export default function LoginView() {
   const { login } = useAuth();
@@ -48,26 +49,13 @@ export default function LoginView() {
         borderRadius: '24px',
         padding: '36px 32px',
         boxShadow: '0 20px 40px -15px rgba(5, 150, 105, 0.15), 0 0 1px 1px rgba(0,0,0,0.05)',
-        border: '1px solid rgba(16, 185, 129, 0.2)'
+        border: '1px solid rgba(16, 185, 129, 0.2)',
+        '--brand-wordmark': '#047314'
       }}>
         {/* Brand Header */}
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div style={{
-            width: '60px',
-            height: '60px',
-            borderRadius: '18px',
-            background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#ffffff',
-            boxShadow: '0 8px 16px rgba(16, 185, 129, 0.3)',
-            marginBottom: '14px'
-          }}>
-            <Activity size={32} />
-          </div>
-          <h1 style={{ fontSize: '24px', fontWeight: '900', color: '#0f172a', margin: '0 0 6px 0' }}>
-            CowMonitor IoT
+          <h1 style={{ margin: '0 0 10px 0', display: 'flex', justifyContent: 'center' }}>
+            <BrandLogo variant="lockup" size={74} wordmarkWidth={210} label="BOVIMOOVE" />
           </h1>
           <p style={{ fontSize: '13px', color: '#64748b', margin: 0, fontWeight: '600' }}>
             منظومة الرعاية الذكية والمراقبة الحيوية لقطعان الأبقار

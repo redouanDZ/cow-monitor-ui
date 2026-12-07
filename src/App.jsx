@@ -12,6 +12,7 @@ import { sound } from './services/soundAlerts';
 import { useAuth } from './context/useAuth';
 
 import Sidebar from './components/Sidebar';
+import BrandLogo from './components/BrandLogo';
 
 const FarmerView = React.lazy(() => import('./components/FarmerView'));
 const DashboardView = React.lazy(() => import('./components/DashboardView'));
@@ -38,7 +39,6 @@ import {
   Radio, 
   LogOut, 
   Building2, 
-  Activity,
   AlertCircle,
   Menu
 } from 'lucide-react';
@@ -89,7 +89,7 @@ export default function App() {
 
       setBackendError(null);
       if (!isMockEnabled && (fStats === null || fetchedCows === null)) {
-        setBackendError('تعذر الاتصال بالخادم، يرجى التأكد من تشغيل خادم CowMonitor');
+        setBackendError('تعذر الاتصال بالخادم، يرجى التأكد من تشغيل خادم BOVIMOOVE');
         return;
       }
 
@@ -123,7 +123,7 @@ export default function App() {
         if (ignore) return;
         setBackendError(null);
         if (!isMockEnabled && (fStats === null || fetchedCows === null)) {
-          setBackendError('تعذر الاتصال بالخادم، يرجى التأكد من تشغيل خادم CowMonitor');
+          setBackendError('تعذر الاتصال بالخادم، يرجى التأكد من تشغيل خادم BOVIMOOVE');
           return;
         }
 
@@ -253,21 +253,9 @@ export default function App() {
         background: '#f8fafc',
         gap: '16px'
       }}>
-        <div style={{
-          width: '48px',
-          height: '48px',
-          borderRadius: '16px',
-          background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#ffffff',
-          boxShadow: '0 8px 16px rgba(16, 185, 129, 0.25)'
-        }}>
-          <Activity size={28} className="spin-icon" />
-        </div>
+        <BrandLogo variant="mark" size={56} label="" />
         <p style={{ fontSize: '14px', fontWeight: '700', color: '#475569' }}>
-          جاري تهيئة منظومة CowMonitor...
+          جاري تهيئة منظومة BOVIMOOVE...
         </p>
       </div>
     );
@@ -355,19 +343,7 @@ export default function App() {
         gap: '16px',
         direction: 'rtl'
       }}>
-        <div style={{
-          width: '48px',
-          height: '48px',
-          borderRadius: '16px',
-          background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#ffffff',
-          boxShadow: '0 8px 16px rgba(16, 185, 129, 0.25)'
-        }}>
-          <Activity size={28} className="spin-icon" />
-        </div>
+        <BrandLogo variant="mark" size={56} label="" />
         <p style={{ fontSize: '15px', fontWeight: '700', color: '#475569' }}>
           جاري تحميل بيانات المزرعة والأبقار...
         </p>
@@ -396,7 +372,7 @@ export default function App() {
       case 'quality': return { title: 'شاشة جودة وكفاءة التنبيهات 🎯', subtitle: 'تقييم الحقيقة المرجعية (Ground Truth) وحساب فواصل الثقة الإحصائية' };
       case 'devices': return { title: 'أجهزة وأطواق التتبع (IoT ESP32)', subtitle: 'مراقبة شحن البطاريات وجودة الإشارة' };
       case 'settings': return { title: 'إعدادات النظام والمزرعة', subtitle: 'تخصيص الحساسية وتفاصيل المزرعة وإدارة الفريق' };
-      default: return { title: 'CowMonitor', subtitle: '' };
+      default: return { title: 'BOVIMOOVE', subtitle: '' };
     }
   };
 

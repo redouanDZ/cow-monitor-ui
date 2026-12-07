@@ -6,12 +6,12 @@ import {
   Bell, 
   Cpu, 
   Sliders, 
-  Activity,
   Radio,
   ShieldCheck,
   X
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import BrandLogo from './BrandLogo';
 
 export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, farmStats, isOpen, onClose }) {
   const { role, user } = useAuth();
@@ -40,10 +40,12 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
       <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
         <div className="logo-wrapper">
           <div className="logo-icon">
-            <Activity size={24} />
+            <BrandLogo variant="mark" size={44} label="" />
           </div>
-          <div className="logo-text" style={{ flex: 1 }}>
-            <h1>CowMonitor</h1>
+          <div className="logo-text" style={{ flex: 1, minWidth: 0 }}>
+            <h1 style={{ margin: '0 0 4px 0', display: 'flex', alignItems: 'center' }}>
+              <BrandLogo variant="wordmark" width={132} label="BOVIMOOVE" />
+            </h1>
             <span className="logo-badge">نظام الرعاية الذكية IoT</span>
           </div>
           <button

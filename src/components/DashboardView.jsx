@@ -52,7 +52,7 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
       {/* Top Welcome & Farm Meta */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>مرحباً بك في {stats.farmName || 'مزرعة CowMonitor'}</h2>
+          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>مرحباً بك في {stats.farmName || 'مزرعة BOVIMOOVE'}</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
             الموقع: {stats.location || 'غير محدد'} | بث المؤشرات الحيوية يتم لحظياً عبر مستشعرات ESP32
           </p>
