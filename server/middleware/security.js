@@ -3,6 +3,7 @@ import db from '../database.js';
 
 // In-memory rate limiting maps with capacity caps and automatic pruning
 const rateLimitMap = new Map();
+const preAuthDeviceIpRateMap = new Map();
 const ipRateLimitMap = new Map();
 const duplicatePacketCache = new Map();
 const MAX_RATE_LIMIT_KEYS = 5000;
@@ -15,6 +16,9 @@ const cleanupInterval = setInterval(() => {
   const cutoff = Date.now() - 60000;
   for (const [key, time] of rateLimitMap.entries()) {
     if (time < cutoff) rateLimitMap.delete(key);
+  }
+  for (const [key, time] of preAuthDeviceIpRateMap.entries()) {
+    if (time < cutoff) preAuthDeviceIpRateMap.delete(key);
   }
   for (const [ip, time] of ipRateLimitMap.entries()) {
     if (time < cutoff) ipRateLimitMap.delete(ip);
@@ -45,12 +49,17 @@ function pruneAndRecordDuplicate(key, now) {
 /**
  * تسجيل الأحداث الأمنية في جدول سجل التدقيق
  */
-export function logSecurityEvent(type, severity, deviceId, message, ip) {
+export function logSecurityEvent(type, severity, deviceId, message, ip, farmId = null) {
   try {
+    let resolvedFarmId = farmId;
+    if (!resolvedFarmId && deviceId && deviceId !== 'unknown') {
+      const dev = db.prepare('SELECT farm_id FROM devices WHERE device_id = ?').get(deviceId);
+      if (dev?.farm_id) resolvedFarmId = dev.farm_id;
+    }
     db.prepare(`
-      INSERT INTO security_audit_logs (event_type, severity, device_id, message, client_ip)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(type, severity, deviceId || 'unknown', message, ip || 'internal');
+      INSERT INTO security_audit_logs (event_type, severity, device_id, message, client_ip, farm_id)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(type, severity, deviceId || 'unknown', message, ip || 'internal', resolvedFarmId || 'farm-default');
   } catch {
     // Fail silently if table not yet migrated
   }
@@ -167,16 +176,17 @@ export function validateTelemetrySecurity(req, res, next) {
   }
   pruneAndRecordRateLimit(ipRateLimitMap, clientIp, now);
 
-  // فحص معدل الطلبات للطوق
-  const lastRequestTime = rateLimitMap.get(deviceId);
-  if (lastRequestTime && (now - lastRequestTime < MIN_INTERVAL_MS)) {
-    logSecurityEvent('RATE_LIMIT_EXCEEDED', 'warning', deviceId, `إرسال سريع غير طبيعي (${now - lastRequestTime}ms)`, clientIp);
+  // فحص معدل الطلبات قبل التحقق من التوقيع مقيداً بـ (IP + deviceId) لمنع حجب الأطواق الشرعية من عناوين IP مهاجمة
+  const preAuthKey = `${clientIp}:${deviceId}`;
+  const lastPreAuthTime = preAuthDeviceIpRateMap.get(preAuthKey);
+  if (lastPreAuthTime && (now - lastPreAuthTime < MIN_INTERVAL_MS)) {
+    logSecurityEvent('RATE_LIMIT_EXCEEDED', 'warning', deviceId, `إرسال سريع غير طبيعي (${now - lastPreAuthTime}ms)`, clientIp);
     return res.status(429).json({
       success: false,
       error: 'SECURITY_RATE_LIMIT: Packet sent too quickly, please adhere to transmission interval.'
     });
   }
-  pruneAndRecordRateLimit(rateLimitMap, deviceId, now);
+  pruneAndRecordRateLimit(preAuthDeviceIpRateMap, preAuthKey, now);
 
   // 3. التحقق الإلزامي من الـ Timestamp (منع إعادة الإرسال وانجراف الوقت)
   if (!timestamp || typeof timestamp !== 'string') {
@@ -224,8 +234,9 @@ export function validateTelemetrySecurity(req, res, next) {
       candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}:${seq}:${effectiveBootId}`);
     }
     candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}:${seq}`);
+  } else {
+    candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}`);
   }
-  candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}`);
 
   // اختيار المفاتيح المسموحة:
   //  - الطوق المسجّل له مفتاح خاص به: هو وحده المقبول على /ingest (لا يُقبل مفتاح المزرعة العام).
@@ -273,6 +284,17 @@ export function validateTelemetrySecurity(req, res, next) {
       error: 'SECURITY_UNAUTHORIZED: Invalid cryptographic HMAC signature'
     });
   }
+
+  // تطبيق حد المعدل العام لكل طوق بعد نجاح التوقيع التشفيري (لحماية الطوق من هجمات حجب الخدمة قبل المصادقة)
+  const lastAuthedTime = rateLimitMap.get(deviceId);
+  if (lastAuthedTime && (now - lastAuthedTime < MIN_INTERVAL_MS)) {
+    logSecurityEvent('RATE_LIMIT_EXCEEDED', 'warning', deviceId, `إرسال سريع غير طبيعي (${now - lastAuthedTime}ms)`, clientIp);
+    return res.status(429).json({
+      success: false,
+      error: 'SECURITY_RATE_LIMIT: Packet sent too quickly, please adhere to transmission interval.'
+    });
+  }
+  pruneAndRecordRateLimit(rateLimitMap, deviceId, now);
 
   // 4b. الحماية من إعادة الإرسال (Anti-Replay Protection)
   if (seq !== undefined && seq !== null) {

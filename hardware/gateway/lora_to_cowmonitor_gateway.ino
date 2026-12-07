@@ -14,7 +14,9 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <time.h>
 #include <SPI.h>
+#include <LoRa.h>
 #include <mbedtls/md.h>
 
 // ==========================================
@@ -64,24 +66,53 @@ void setup() {
   }
   Serial.printf("\n✅ Gateway Connected! IP Address: %s\n", WiFi.localIP().toString().c_str());
 
-  // Setup SPI for LoRa
+  // Setup SPI and LoRa Transceiver
   SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_SS);
-  Serial.println("📻 LoRa Transceiver Ready. Listening for cow telemetry packets...");
+  LoRa.setPins(LORA_SS, LORA_RST, LORA_DIO0);
+  if (!LoRa.begin(LORA_BAND)) {
+    Serial.println("❌ LoRa initialization failed! Check wiring.");
+  } else {
+    Serial.println("📻 LoRa Transceiver Ready. Listening for cow telemetry packets...");
+  }
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 }
 
 void loop() {
-  // Check for received LoRa packets
-  // In real deployment with LoRa.h library:
-  // int packetSize = LoRa.parsePacket();
-  // if (packetSize == sizeof(CowLoRaPacket)) { ... }
-  
+  int packetSize = LoRa.parsePacket();
+  if (packetSize == (int)sizeof(CowLoRaPacket)) {
+    CowLoRaPacket packet;
+    LoRa.readBytes((uint8_t*)&packet, sizeof(CowLoRaPacket));
+    forwardToBackend(packet, LoRa.packetRssi(), LoRa.packetSnr());
+  }
   delay(10);
 }
 
-String computeGatewayHMAC(const String& deviceId, const String& timestamp, float temp, int activity, int rumination, int battery, int rssi) {
-  char tempStr[16];
-  dtostrf(temp, 1, 2, tempStr);
-  String payload = deviceId + ":" + timestamp + ":" + String(tempStr) + ":" + String(activity) + ":" + String(rumination) + ":" + String(battery) + ":" + String(rssi);
+String formatFloatForHmac(float val) {
+  char buf[16];
+  dtostrf(val, 1, 2, buf);
+  String s(buf);
+  s.trim();
+  while (s.indexOf('.') != -1 && s.endsWith("0")) {
+    s.remove(s.length() - 1);
+  }
+  if (s.endsWith(".")) {
+    s.remove(s.length() - 1);
+  }
+  return s;
+}
+
+String getGatewayUtcTimestamp() {
+  struct tm timeinfo;
+  if (!getLocalTime(&timeinfo, 2000)) {
+    return "";
+  }
+  char timeBuffer[32];
+  strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%dT%H:%M:%S.000Z", &timeinfo);
+  return String(timeBuffer);
+}
+
+String computeGatewayHMAC(const String& deviceId, const String& timestamp, const String& tempStr, int activity, int rumination, int battery, int rssi) {
+  String payload = deviceId + ":" + timestamp + ":" + tempStr + ":" + String(activity) + ":" + String(rumination) + ":" + String(battery) + ":" + String(rssi);
 
   byte hmacResult[32];
   mbedtls_md_context_t ctx;
@@ -110,13 +141,17 @@ void forwardToBackend(const CowLoRaPacket& packet, int packetRssi, float snr) {
   }
 
   float temp = packet.temperatureCenti / 100.0f;
+  String tempStr = formatFloatForHmac(temp);
   char devIdBuffer[32];
   snprintf(devIdBuffer, sizeof(devIdBuffer), "ESP32-CM-%04X", (unsigned int)(packet.deviceHash & 0xFFFF));
 
-  char timeBuffer[32];
-  snprintf(timeBuffer, sizeof(timeBuffer), "2026-10-28T12:00:00.000Z"); // Sync via NTP in production
+  String timestampStr = getGatewayUtcTimestamp();
+  if (timestampStr.length() == 0) {
+    Serial.println("❌ [NTP] Failed to obtain UTC timestamp for LoRa relay");
+    return;
+  }
 
-  String signature = computeGatewayHMAC(devIdBuffer, timeBuffer, temp, packet.activityIndex, packet.ruminationMins, packet.batteryPercent, packetRssi);
+  String signature = computeGatewayHMAC(devIdBuffer, timestampStr, tempStr, packet.activityIndex, packet.ruminationMins, packet.batteryPercent, packetRssi);
 
   // Build JSON for server ingest
   HTTPClient http;
@@ -126,8 +161,8 @@ void forwardToBackend(const CowLoRaPacket& packet, int packetRssi, float snr) {
 
   String jsonBody = "{";
   jsonBody += "\"deviceId\":\"" + String(devIdBuffer) + "\",";
-  jsonBody += "\"timestamp\":\"" + String(timeBuffer) + "\",";
-  jsonBody += "\"temperature\":" + String(temp, 2) + ",";
+  jsonBody += "\"timestamp\":\"" + timestampStr + "\",";
+  jsonBody += "\"temperature\":" + tempStr + ",";
   jsonBody += "\"activityIndex\":" + String(packet.activityIndex) + ",";
   jsonBody += "\"ruminationMinutes\":" + String(packet.ruminationMins) + ",";
   jsonBody += "\"battery\":" + String(packet.batteryPercent) + ",";

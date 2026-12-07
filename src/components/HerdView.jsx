@@ -25,7 +25,11 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
 
   const filteredCows = cows.filter(cow => {
-    const matchesSearch = cow.name.includes(searchQuery) || cow.tagNumber.includes(searchQuery) || cow.deviceId.includes(searchQuery);
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch = !q ||
+      (cow.name || '').toLowerCase().includes(q) ||
+      (cow.tagNumber || '').toLowerCase().includes(q) ||
+      (cow.deviceId || '').toLowerCase().includes(q);
     const matchesGroup = selectedGroup === 'all' || cow.group === selectedGroup;
     const matchesStatus = selectedStatus === 'all' || cow.status === selectedStatus;
     return matchesSearch && matchesGroup && matchesStatus;
@@ -156,7 +160,8 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                 <option value="حظيرة الحليب (ب)">حظيرة الحليب (ب)</option>
                 <option value="حظيرة العزل الصحي">حظيرة العزل الصحي</option>
                 <option value="حظيرة التجفيف">حظيرة التجفيف</option>
-                <option value="حظيرة الحوامل">حظيرة الحوامل</option>
+                <option value="حظيرة الأمهات الحوامل">حظيرة الأمهات الحوامل</option>
+                <option value="حظيرة حديثي الولادة">حظيرة حديثي الولادة</option>
               </select>
             </div>
           </div>

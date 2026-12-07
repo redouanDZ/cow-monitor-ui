@@ -41,6 +41,7 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
   const [reviewNotes, setReviewNotes] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [localReviews, setLocalReviews] = useState({});
+  const [reviewError, setReviewError] = useState('');
 
   // Map alert type to default diagnosis recommendation
   const getDefaultDiagnosis = (alertType) => {
@@ -60,11 +61,13 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
     setReviewVerdict(verdict);
     setReviewDiagnosis(getDefaultDiagnosis(alert.type));
     setReviewNotes('');
+    setReviewError('');
   };
 
   const handleSubmitReview = async (alertId) => {
     try {
       setIsSubmittingReview(true);
+      setReviewError('');
       const res = await api.reviewAlert(alertId, {
         verdict: reviewVerdict,
         diagnosis: reviewDiagnosis,
@@ -77,12 +80,14 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
           [alertId]: res.review
         }));
         setActiveReviewAlertId(null);
-        if (onAcknowledgeAlert) {
+        if (onAcknowledgeAlert && (reviewVerdict === 'confirmed' || reviewVerdict === 'false_positive')) {
           onAcknowledgeAlert(alertId);
         }
+      } else {
+        setReviewError(res?.error || 'تعذر حفظ المراجعة السريرية');
       }
     } catch (err) {
-      alert('تعذر حفظ المراجعة: ' + err.message);
+      setReviewError(err.message || 'تعذر حفظ المراجعة السريرية');
     } finally {
       setIsSubmittingReview(false);
     }
@@ -306,12 +311,13 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
 
                       <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
                         البقرة: <button 
-                          onClick={() => onSelectCowTag && onSelectCowTag(alert.tagNumber)} 
-                          style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: '800', cursor: 'pointer', padding: 0 }}
-                          aria-label={`عرض تفاصيل البقرة #${alert.tagNumber}`}
+                          type="button"
+                          onClick={() => alert.tagNumber && onSelectCowTag && onSelectCowTag(alert.tagNumber)} 
+                          style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: '800', cursor: alert.tagNumber ? 'pointer' : 'default', padding: 0 }}
+                          aria-label={`عرض تفاصيل البقرة #${alert.tagNumber || alert.cowId || ''}`}
                         >
-                          #{alert.tagNumber} ({alert.cowName || 'بقرة'})
-                        </button> | التوقيت: {alert.time}
+                          {alert.tagNumber ? `#${alert.tagNumber}` : (alert.cowId || 'غير محدد')} ({alert.cowName || 'بقرة'})
+                        </button> | التوقيت: {alert.time || 'الآن'}
                       </div>
 
                       {/* features_snapshot readable display */}
@@ -518,6 +524,11 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         <span>{isSubmittingReview ? 'جاري الحفظ...' : 'حفظ المراجعة ✓'}</span>
                       </button>
                     </div>
+                    {reviewError && (
+                      <div style={{ fontSize: '12.5px', fontWeight: '700', color: 'var(--critical)' }}>
+                        {reviewError}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

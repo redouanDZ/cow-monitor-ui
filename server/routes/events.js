@@ -81,15 +81,24 @@ export function createEventsRouter(broadcast) {
         });
       }
 
-      const occurredIso = occurredAt ? new Date(occurredAt).toISOString() : new Date().toISOString();
+      let occurredIso;
+      if (occurredAt) {
+        const parsed = new Date(occurredAt);
+        if (isNaN(parsed.getTime())) {
+          return res.status(400).json({ success: false, error: 'صيغة تاريخ ووقت الحدث غير صالحة' });
+        }
+        occurredIso = parsed.toISOString();
+      } else {
+        occurredIso = new Date().toISOString();
+      }
       const occurredTimestampSec = Math.floor(new Date(occurredIso).getTime() / 1000);
 
       // Automated calculation of detected_by_system:
-      // Searches for an alert of the same type for this cow within a +/- 24 hours window (86400 seconds)
+      // Searches for a production alert of the same type for this cow within a +/- 24 hours window (86400 seconds)
       const matchingAlert = db.prepare(`
         SELECT id, type, created_at
         FROM alerts
-        WHERE cow_id = ? AND farm_id = ? AND type = ?
+        WHERE cow_id = ? AND farm_id = ? AND type = ? AND (is_shadow = 0 OR is_shadow IS NULL)
           AND ABS(strftime('%s', created_at) - ?) <= 86400
         LIMIT 1
       `).get(cow.id, farmId, eventType, occurredTimestampSec);

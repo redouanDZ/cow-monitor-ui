@@ -14,7 +14,7 @@ import {
   runDummyPasswordVerification
 } from '../auth/passwords.js';
 import { requireAuth, requireFarmMember, requirePermission } from '../middleware/auth.js';
-import { getUserPermissionsList, PERMISSIONS } from '../auth/permissions.js';
+import { getUserPermissionsList, hasPermission, PERMISSIONS } from '../auth/permissions.js';
 import { handleRouteError } from '../middleware/validation.js';
 
 const router = express.Router();
@@ -47,13 +47,23 @@ function checkLoginRateLimit(key) {
 function getSessionCookieOptions() {
   const isProd = process.env.NODE_ENV === 'production';
   const sameSiteConfig = (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase();
+  const envSecure = process.env.COOKIE_SECURE;
+  let secure = isProd;
+  if (envSecure === 'true') secure = true;
+  else if (envSecure === 'false') secure = false;
+  if (sameSiteConfig === 'none') secure = true;
   return {
     httpOnly: true,
-    secure: isProd,
+    secure,
     sameSite: sameSiteConfig,
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days max age
   };
+}
+
+function getClearCookieOptions() {
+  const { httpOnly, secure, sameSite, path } = getSessionCookieOptions();
+  return { httpOnly, secure, sameSite, path };
 }
 
 export function createAuthRouter(onLogout = null) {
@@ -197,7 +207,7 @@ export function createAuthRouter(onLogout = null) {
         UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE id = ?
       `).run(req.session.id);
 
-      res.clearCookie('cowmonitor_session', { path: '/' });
+      res.clearCookie('cowmonitor_session', getClearCookieOptions());
       logAudit(req.user.id, req.session.active_farm_id, 'LOGOUT', 'session', req.session.id, null, req.ip);
 
       if (typeof onLogout === 'function') {
@@ -217,7 +227,7 @@ export function createAuthRouter(onLogout = null) {
         UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ?
       `).run(req.user.id);
 
-      res.clearCookie('cowmonitor_session', { path: '/' });
+      res.clearCookie('cowmonitor_session', getClearCookieOptions());
       logAudit(req.user.id, null, 'LOGOUT_ALL_SESSIONS', 'user', req.user.id, null, req.ip);
 
       if (typeof onLogout === 'function') {
@@ -333,11 +343,32 @@ export function createAuthRouter(onLogout = null) {
     }
   });
 
-  // 7. POST /api/farms/:farmId/invitations - إنشاء دعوة لعضو جديد (Owner / Admin فقط)
-  router.post('/farms/:farmId/invitations', requireAuth, requireFarmMember, requirePermission(PERMISSIONS.MANAGE_USERS_AND_INVITES), (req, res) => {
+  // 7. POST /api/auth/farms/:farmId/invitations - إنشاء دعوة لعضو جديد (Owner / Admin فقط داخل المزرعة المستهدفة)
+  router.post('/farms/:farmId/invitations', requireAuth, requireFarmMember, (req, res) => {
     try {
       const { email, role } = req.body || {};
       const { farmId } = req.params;
+
+      if (!farmId || typeof farmId !== 'string') {
+        return res.status(400).json({ success: false, error: 'معرّف المزرعة غير صالح' });
+      }
+
+      const targetFarm = db.prepare('SELECT id FROM farms WHERE id = ?').get(farmId);
+      if (!targetFarm) {
+        return res.status(404).json({ success: false, error: 'المزرعة غير موجودة' });
+      }
+
+      // التحقق الصارم من الصلاحية على المزرعة الهدف في :farmId وليس المزرعة النشطة فقط (منع IDOR عبر المزارع)
+      if (!req.user.is_system_admin) {
+        const targetMembership = db.prepare('SELECT role FROM memberships WHERE user_id = ? AND farm_id = ?').get(req.user.id, farmId);
+        if (!targetMembership || !hasPermission(targetMembership.role, PERMISSIONS.MANAGE_USERS_AND_INVITES, false)) {
+          logAudit(req.user.id, farmId, 'CROSS_TENANT_INVITE_DENIED', 'farm', farmId, { activeFarmId: req.farmId }, req.ip);
+          return res.status(403).json({
+            success: false,
+            error: 'ACCESS_DENIED: لا تملك صلاحية دعوة أعضاء لهذه المزرعة'
+          });
+        }
+      }
 
       if (!email || typeof email !== 'string' || !email.includes('@')) {
         return res.status(400).json({ success: false, error: 'البريد الإلكتروني المدخل غير صالح' });
@@ -383,6 +414,9 @@ export function createAuthRouter(onLogout = null) {
   router.get('/invitations/:token', (req, res) => {
     try {
       const { token } = req.params;
+      if (!token || typeof token !== 'string' || token.length > 256) {
+        return res.status(400).json({ success: false, error: 'رمز الدعوة غير صالح' });
+      }
       const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
       const invite = db.prepare(`
@@ -423,7 +457,7 @@ export function createAuthRouter(onLogout = null) {
   router.post('/accept-invitation', async (req, res) => {
     try {
       const { token, name, password } = req.body || {};
-      if (!token) {
+      if (!token || typeof token !== 'string' || token.length > 256) {
         return res.status(400).json({ success: false, error: 'رمز الدعوة مطلوب' });
       }
 
@@ -442,7 +476,7 @@ export function createAuthRouter(onLogout = null) {
       if (existingUser) {
         userId = existingUser.id;
       } else {
-        if (!name || !password) {
+        if (!name || typeof name !== 'string' || !name.trim() || !password || typeof password !== 'string') {
           return res.status(400).json({ success: false, error: 'الاسم وكلمة المرور مطلوبان لإنشاء الحساب الجديد' });
         }
         const strength = validatePasswordStrength(password);
@@ -477,6 +511,47 @@ export function createAuthRouter(onLogout = null) {
       });
     } catch (err) {
       return handleRouteError(res, err, 'تعذر قبول الدعوة');
+    }
+  });
+
+  // 9b. POST /api/auth/reset-password - إعادة تعيين كلمة المرور عبر رمز صالح لمرة واحدة
+  router.post('/reset-password', async (req, res) => {
+    try {
+      const { token, newPassword } = req.body || {};
+      if (!token || typeof token !== 'string' || !newPassword || typeof newPassword !== 'string') {
+        return res.status(400).json({ success: false, error: 'رمز إعادة التعيين وكلمة المرور الجديدة مطلوبان' });
+      }
+
+      const policyCheck = validatePasswordStrength(newPassword);
+      if (!policyCheck.valid) {
+        return res.status(400).json({ success: false, error: policyCheck.error });
+      }
+
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      const resetRow = db.prepare(`
+        SELECT * FROM password_resets WHERE token_hash = ?
+      `).get(tokenHash);
+
+      if (!resetRow || resetRow.used_at || new Date(resetRow.expires_at).getTime() < Date.now()) {
+        return res.status(400).json({ success: false, error: 'رمز إعادة التعيين غير صالح أو منتهي الصلاحية' });
+      }
+
+      const newHash = await hashPassword(newPassword);
+      db.transaction(() => {
+        db.prepare('UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?').run(newHash, resetRow.user_id);
+        db.prepare('UPDATE password_resets SET used_at = CURRENT_TIMESTAMP WHERE id = ?').run(resetRow.id);
+        db.prepare('UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ?').run(resetRow.user_id);
+      })();
+
+      logAudit(resetRow.user_id, null, 'PASSWORD_RESET', 'user', resetRow.user_id, null, req.ip);
+
+      if (typeof onLogout === 'function') {
+        try { onLogout({ type: 'logout-all', userId: resetRow.user_id }); } catch {}
+      }
+
+      return res.json({ success: true, message: 'تمت إعادة تعيين كلمة المرور وإنهاء كافة الجلسات السابقة بنجاح' });
+    } catch (err) {
+      return handleRouteError(res, err, 'تعذر إعادة تعيين كلمة المرور');
     }
   });
 

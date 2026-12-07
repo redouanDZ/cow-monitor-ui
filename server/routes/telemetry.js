@@ -3,6 +3,8 @@ import db from '../database.js';
 import { validateTelemetrySecurity } from '../middleware/security.js';
 import { handleRouteError, validateIdParam } from '../middleware/validation.js';
 import { processCowTelemetry } from '../services/telemetryProcessor.js';
+import { requirePermission } from '../middleware/auth.js';
+import { PERMISSIONS } from '../auth/permissions.js';
 
 const router = express.Router();
 
@@ -306,16 +308,25 @@ export function createTelemetryRouter(broadcast) {
     }
   });
 
-  // Get Security Audit Logs
+  // Get Security Audit Logs (Protected by VIEW_AUDIT_LOGS and scoped per farm)
   // GET /api/telemetry/security-logs
-  router.get('/security-logs', (req, res) => {
+  router.get('/security-logs', requirePermission(PERMISSIONS.VIEW_AUDIT_LOGS), (req, res) => {
     try {
-      const logs = db.prepare(`
-        SELECT id, event_type as eventType, severity, device_id as deviceId, message, client_ip as clientIp, strftime('%Y-%m-%d %H:%M:%S', created_at) as timestamp
-        FROM security_audit_logs
-        ORDER BY created_at DESC
-        LIMIT 30
-      `).all();
+      const farmId = req.farmId || 'farm-default';
+      const logs = req.user?.is_system_admin
+        ? db.prepare(`
+            SELECT id, event_type as eventType, severity, device_id as deviceId, message, client_ip as clientIp, farm_id as farmId, strftime('%Y-%m-%d %H:%M:%S', created_at) as timestamp
+            FROM security_audit_logs
+            ORDER BY created_at DESC
+            LIMIT 30
+          `).all()
+        : db.prepare(`
+            SELECT id, event_type as eventType, severity, device_id as deviceId, message, client_ip as clientIp, farm_id as farmId, strftime('%Y-%m-%d %H:%M:%S', created_at) as timestamp
+            FROM security_audit_logs
+            WHERE farm_id = ?
+            ORDER BY created_at DESC
+            LIMIT 30
+          `).all(farmId);
 
       return res.json({ success: true, logs });
     } catch (err) {

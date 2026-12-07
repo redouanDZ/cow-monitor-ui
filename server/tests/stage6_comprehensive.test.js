@@ -96,7 +96,7 @@ async function runStage6Tests() {
     });
   });
 
-  const broadcastAlert = (farmId, data) => {
+  const broadcastAlert = (data, farmId) => {
     const clients = clientsByFarm.get(farmId);
     if (clients) {
       const msg = JSON.stringify(data);
@@ -487,7 +487,7 @@ async function runStage6Tests() {
     wsBeta.on('message', (data) => betaReceived.push(JSON.parse(data.toString())));
 
     // Broadcast an alert specifically for Farm Alpha
-    broadcastAlert('farm-s6-alpha', { event: 'NEW_ALERT', cowId: 'cow-alpha-1', alertType: 'fever' });
+    broadcastAlert({ event: 'NEW_ALERT', cowId: 'cow-alpha-1', alertType: 'fever' }, 'farm-s6-alpha');
 
     await new Promise((r) => setTimeout(r, 100));
 

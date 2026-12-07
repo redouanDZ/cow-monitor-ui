@@ -135,7 +135,7 @@ export default function FarmerView({ cows, alerts = [], onSelectCow }) {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '14px', marginTop: '16px' }}>
           {sickCows.map(cow => (
-            <div key={cow.id} className="farmer-cow-item" style={{ borderLeft: '6px solid #dc2626', padding: '14px', background: '#ffffff', borderRadius: '12px' }}>
+            <div key={cow.id} className="farmer-cow-item" style={{ borderRight: '6px solid #dc2626', padding: '14px', background: '#ffffff', borderRadius: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                   <div className="farmer-tag-badge farmer-tag-red">
@@ -193,7 +193,7 @@ export default function FarmerView({ cows, alerts = [], onSelectCow }) {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '14px', marginTop: '16px' }}>
           {heatCows.map(cow => (
-            <div key={cow.id} className="farmer-cow-item" style={{ borderLeft: '6px solid #d97706', padding: '14px', background: '#ffffff', borderRadius: '12px' }}>
+            <div key={cow.id} className="farmer-cow-item" style={{ borderRight: '6px solid #d97706', padding: '14px', background: '#ffffff', borderRadius: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                   <div className="farmer-tag-badge farmer-tag-amber">
@@ -245,9 +245,11 @@ export default function FarmerView({ cows, alerts = [], onSelectCow }) {
             </div>
           </div>
 
-          <div style={{ background: '#ffffff', padding: '12px 24px', borderRadius: 'var(--radius-md)', border: '1.5px solid #86efac', textAlign: 'center' }}>
+          <div style={{ background: '#ffffff', padding: '12px 24px', borderRadius: 'var(--radius-md)', border: `1.5px solid ${sickCows.length > 0 ? '#fca5a5' : '#86efac'}`, textAlign: 'center' }}>
             <div style={{ fontSize: '13px', color: '#475569', fontWeight: 'bold' }}>الحالة العامة للمزرعة</div>
-            <div style={{ fontSize: '22px', fontWeight: '900', color: '#059669' }}>مستقرة 100% 👍</div>
+            <div style={{ fontSize: '20px', fontWeight: '900', color: sickCows.length > 0 ? '#dc2626' : '#059669' }}>
+              {sickCows.length > 0 ? `تحتاج متابعة (${sickCows.length} مريضة)` : 'مستقرة 100% 👍'}
+            </div>
           </div>
         </div>
       </div>

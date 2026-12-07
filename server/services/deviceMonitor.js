@@ -49,22 +49,33 @@ export function checkOfflineDevices(broadcast) {
       if (collar.cowId) {
         const existingAlert = checkAlertStmt.get(collar.cowId, collar.farmId || 'farm-default');
         if (!existingAlert) {
+          const alertTitle = 'طوق منقطع عن الإرسال';
+          const alertDesc = `انقطع اتصال طوق البقرة ${collar.cowName || ''} (${collar.deviceId}) منذ أكثر من 15 دقيقة.`;
+          const alertTip = 'يرجى فحص شحن بطارية الطوق أو مدى التغطية اللاسلكية في الحظيرة.';
+          const nowIso = new Date().toISOString();
           const alertRes = insertAlertStmt.run(
             collar.cowId,
             collar.cowTag,
             collar.cowName,
-            'طوق منقطع عن الإرسال',
-            `انقطع اتصال طوق البقرة ${collar.cowName || ''} (${collar.deviceId}) منذ أكثر من 15 دقيقة.`,
-            'يرجى فحص شحن بطارية الطوق أو مدى التغطية اللاسلكية في الحظيرة.',
+            alertTitle,
+            alertDesc,
+            alertTip,
             collar.farmId || 'farm-default'
           );
 
           triggeredAlert = {
             id: alertRes.lastInsertRowid,
             cowId: collar.cowId,
+            tagNumber: collar.cowTag,
+            cowName: collar.cowName,
             type: 'device_offline',
             severity: 'warning',
-            title: 'طوق منقطع عن الإرسال'
+            title: alertTitle,
+            desc: alertDesc,
+            actionTip: alertTip,
+            acknowledged: false,
+            time: nowIso.slice(0, 16).replace('T', ' '),
+            createdAt: nowIso
           };
         }
       }

@@ -50,8 +50,8 @@ export function createFarmRouter(broadcast) {
           heifers: counts?.pregnantCows || 0,
           cowsUnderTreatment: counts?.cowsUnderTreatment || 0,
           estrusDetected: counts?.estrusDetected || 0,
-          avgMilkYield: Number((counts?.avgMilkYield || 31.8).toFixed(1)),
-          avgRumination: Math.round(counts?.avgRumination || 470),
+          avgMilkYield: counts?.totalCows ? Number((counts.avgMilkYield ?? 0).toFixed(1)) : 0,
+          avgRumination: counts?.totalCows ? Math.round(counts.avgRumination ?? 0) : 0,
           collarsOnline: deviceCounts?.collarsOnline || 0,
           collarsTotal: deviceCounts?.collarsTotal || 0
         }
@@ -71,31 +71,45 @@ export function createFarmRouter(broadcast) {
         location,
         feverThreshold,
         ruminationMinThreshold,
+        estrusActivityMultiplier,
         thiIndex,
         thiStatus
       } = req.body;
 
-      db.prepare(`
-        UPDATE farm_settings SET
-          farm_name = COALESCE(?, farm_name),
-          location = COALESCE(?, location),
-          fever_threshold = COALESCE(?, fever_threshold),
-          rumination_min_threshold = COALESCE(?, rumination_min_threshold),
-          thi_index = COALESCE(?, thi_index),
-          thi_status = COALESCE(?, thi_status),
-          updated_at = CURRENT_TIMESTAMP
-        WHERE farm_id = ?
-      `).run(farmName, location, feverThreshold, ruminationMinThreshold, thiIndex, thiStatus, farmId);
-
-      // Also update farm name/location in farms table
-      if (farmName || location) {
+      db.transaction(() => {
         db.prepare(`
-          UPDATE farms SET
-            name = COALESCE(?, name),
-            location = COALESCE(?, location)
-          WHERE id = ?
-        `).run(farmName, location, farmId);
-      }
+          UPDATE farm_settings SET
+            farm_name = COALESCE(?, farm_name),
+            location = COALESCE(?, location),
+            fever_threshold = COALESCE(?, fever_threshold),
+            rumination_min_threshold = COALESCE(?, rumination_min_threshold),
+            estrus_activity_multiplier = COALESCE(?, estrus_activity_multiplier),
+            thi_index = COALESCE(?, thi_index),
+            thi_status = COALESCE(?, thi_status),
+            updated_at = CURRENT_TIMESTAMP
+          WHERE farm_id = ?
+        `).run(farmName, location, feverThreshold, ruminationMinThreshold, estrusActivityMultiplier, thiIndex, thiStatus, farmId);
+
+        // مزامنة العتبات المحدّثة مع قواعد الإنتاج الفعلية (is_shadow = 0) حتى تطبق فوراً في محرك القياسات
+        if (feverThreshold !== undefined || ruminationMinThreshold !== undefined) {
+          db.prepare(`
+            UPDATE rule_configurations SET
+              fever_threshold = COALESCE(?, fever_threshold),
+              rumination_drop_min = COALESCE(?, rumination_drop_min)
+            WHERE farm_id = ? AND is_shadow = 0 AND is_active = 1
+          `).run(feverThreshold, ruminationMinThreshold, farmId);
+        }
+
+        // Also update farm name/location in farms table
+        if (farmName || location) {
+          db.prepare(`
+            UPDATE farms SET
+              name = COALESCE(?, name),
+              location = COALESCE(?, location)
+            WHERE id = ?
+          `).run(farmName, location, farmId);
+        }
+      })();
 
       logAudit(req.user?.id, farmId, 'UPDATE_FARM_SETTINGS', 'farm_settings', farmId, req.body, req.ip);
 

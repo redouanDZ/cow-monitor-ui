@@ -33,22 +33,26 @@ export function createAIRouter(_broadcast) {
       // Record prediction to audit log if risk is elevated
       if (diagnostic.estrus.isEstrus || diagnostic.health.riskScore >= 40 || diagnostic.calving.isCalvingImminent) {
         let modelType = 'general_check';
+        let predictionScore = diagnostic.health.riskScore;
         let riskLabel = 'normal';
         let action = 'routine';
         let leadHours = 24;
 
         if (diagnostic.calving.isCalvingImminent) {
           modelType = 'calving_hypothermia';
+          predictionScore = diagnostic.calving.calvingProbability;
           riskLabel = diagnostic.calving.status;
           action = diagnostic.calving.advice;
           leadHours = 12;
         } else if (diagnostic.estrus.isEstrus) {
           modelType = 'estrus_golden_window';
+          predictionScore = diagnostic.estrus.estrusProbability;
           riskLabel = diagnostic.estrus.stage;
           action = diagnostic.estrus.inseminationWindow.recommendedTiming;
           leadHours = diagnostic.estrus.inseminationWindow.hoursRemaining;
         } else if (diagnostic.health.riskScore >= 40) {
           modelType = 'subclinical_mastitis';
+          predictionScore = diagnostic.health.riskScore;
           riskLabel = diagnostic.health.suspectedDisease;
           action = diagnostic.health.recommendedAction;
           leadHours = 36;
@@ -64,7 +68,7 @@ export function createAIRouter(_broadcast) {
             cow.id,
             farmId,
             modelType,
-            diagnostic.health.riskScore || diagnostic.estrus.estrusProbability,
+            predictionScore,
             0.92,
             riskLabel,
             action,
@@ -134,10 +138,10 @@ export function createAIRouter(_broadcast) {
             ...cowSummary,
             estrusProbability: estrus.estrusProbability,
             stage: estrus.stage,
-            conceptionRate: estrus.inseminationWindow.conceptionProbability,
+            conceptionRate: estrus.inseminationWindow.conceptionRate,
             recommendedTiming: estrus.inseminationWindow.recommendedTiming,
             hoursRemaining: estrus.inseminationWindow.hoursRemaining,
-            urgency: estrus.inseminationWindow.urgency
+            urgency: estrus.timingUrgency
           });
         }
 
@@ -146,22 +150,21 @@ export function createAIRouter(_broadcast) {
             ...cowSummary,
             calvingProbability: calving.calvingProbability,
             status: calving.status,
-            expectedDeliveryHours: calving.expectedDeliveryWindowHours,
+            expectedDeliveryHours: calving.hoursEstimate,
             advice: calving.advice
           });
         }
 
-        if (lameness.isLamenessSuspected) {
+        if (lameness.isLame) {
           lamenessAlerts.push({
             ...cowSummary,
-            lamenessRiskScore: lameness.lamenessRiskScore,
-            severity: lameness.severity,
-            gaitDeficit: lameness.gaitDeficitPercentage,
-            action: lameness.action
+            lamenessRiskScore: lameness.lamenessScore,
+            severity: lameness.severityLabel,
+            action: lameness.actionAdvice
           });
         }
 
-        if (health.riskScore < 40 && !estrus.isEstrus && !calving.isCalvingImminent && !lameness.isLamenessSuspected) {
+        if (health.riskScore < 40 && !estrus.isEstrus && !calving.isCalvingImminent && !lameness.isLame) {
           healthyCows.push(cowSummary);
         }
       }

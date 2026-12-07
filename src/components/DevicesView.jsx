@@ -28,7 +28,8 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
   const [actionMessage, setActionMessage] = useState(null);
 
   const onlineCount = devices.filter((d) => d.status === 'online').length;
-  const standbyCount = devices.length - onlineCount;
+  const offlineCount = devices.filter((d) => d.status === 'offline').length;
+  const standbyCount = Math.max(0, devices.length - onlineCount - offlineCount);
   const lowBatteryCount = devices.filter(
     (d) => typeof d.battery === 'number' && d.battery < 20
   ).length;
@@ -165,9 +166,9 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
 
         <div className="metric-card">
           <div className="metric-info">
-            <h4>أطواق في وضع الاستعداد</h4>
-            <div className="metric-value">{standbyCount}</div>
-            <div className="metric-sub">بانتظار إرسال نبضة قياس</div>
+            <h4>أطواق في وضع الاستعداد / منقطعة</h4>
+            <div className="metric-value">{standbyCount + offlineCount}</div>
+            <div className="metric-sub">استعداد: {standbyCount} | منقطعة: {offlineCount}</div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--cyan-light)', color: 'var(--cyan)' }}>
             <Cpu size={24} />
@@ -193,8 +194,8 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
           const macLabel = device.macAddress || device.mac || 'غير مسجل';
           const rssiLabel = device.rssi !== undefined && device.rssi !== null
             ? `${device.rssi} dBm`
-            : (device.signal || '-68 dBm');
-          const batteryVal = device.battery ?? 85;
+            : (device.signal || 'غير متاح');
+          const batteryVal = (device.battery !== undefined && device.battery !== null) ? device.battery : null;
           const cowLabel = device.assignedCowTag
             ? `${device.assignedCowTag}${device.assignedCowName ? ` (${device.assignedCowName})` : ''}`
             : (device.cowTag || 'غير مقترنة');
@@ -235,12 +236,20 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                 <span
                   className="badge"
                   style={{
-                    background: device.status === 'online' ? 'var(--primary-light)' : 'var(--surface-subtle)',
-                    color: device.status === 'online' ? 'var(--primary)' : 'var(--text-muted)',
+                    background: device.status === 'online'
+                      ? 'var(--primary-light)'
+                      : device.status === 'offline'
+                        ? 'var(--critical-light)'
+                        : 'var(--surface-subtle)',
+                    color: device.status === 'online'
+                      ? 'var(--primary)'
+                      : device.status === 'offline'
+                        ? 'var(--critical)'
+                        : 'var(--text-muted)',
                     flexShrink: 0
                   }}
                 >
-                  {device.status === 'online' ? 'متصل وبث حي' : 'استعداد'}
+                  {device.status === 'online' ? 'متصل وبث حي' : device.status === 'offline' ? 'منقطع' : 'استعداد'}
                 </span>
               </div>
 
@@ -250,8 +259,8 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <Wifi size={14} color="var(--primary)" /> الإشارة: {rssiLabel}
                   </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: batteryVal < 20 ? 'var(--warning)' : 'inherit' }}>
-                    <Battery size={14} /> {batteryVal}%
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: batteryVal !== null && batteryVal < 20 ? 'var(--warning)' : 'inherit' }}>
+                    <Battery size={14} /> {batteryVal !== null ? `${batteryVal}%` : '—'}
                   </span>
                 </div>
               </div>
@@ -295,7 +304,7 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                   </div>
                 </div>
 
-                {device.secretKey && (
+                {canPairCollar && device.secretKey && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--text-muted)', fontWeight: '700' }}>

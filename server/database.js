@@ -308,7 +308,7 @@ export function initDatabase() {
       cow_id TEXT NOT NULL,
       alert_id INTEGER,
       inseminated_at DATETIME NOT NULL,
-      pregnancy_confirmed INTEGER CHECK(pregnancy_confirmed IN (0, 1, NULL)),
+      pregnancy_confirmed INTEGER CHECK(pregnancy_confirmed IS NULL OR pregnancy_confirmed IN (0, 1)),
       confirmed_at DATETIME,
       notes TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -324,7 +324,7 @@ export function initDatabase() {
     -- Rule Configurations Table (Versioned thresholds & Shadow Mode support)
     CREATE TABLE IF NOT EXISTS rule_configurations (
       id TEXT PRIMARY KEY,
-      version TEXT UNIQUE NOT NULL,
+      version TEXT NOT NULL,
       name TEXT NOT NULL,
       is_active INTEGER DEFAULT 1,
       is_shadow INTEGER DEFAULT 0,
@@ -335,7 +335,8 @@ export function initDatabase() {
       battery_warning_threshold INTEGER DEFAULT 15,
       notes TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      farm_id TEXT DEFAULT 'farm-default'
+      farm_id TEXT DEFAULT 'farm-default',
+      UNIQUE(farm_id, version)
     );
     CREATE INDEX IF NOT EXISTS idx_rule_configs_farm ON rule_configurations(farm_id);
   `);
@@ -556,16 +557,58 @@ export function initDatabase() {
   const defaultMasterKey = process.env.FARM_SECRET_KEY || process.env.IOT_API_KEY || crypto.randomBytes(32).toString('hex');
   if (checkSettings.count === 0) {
     db.prepare(`
-      INSERT INTO farm_settings (id, farm_name, location, fever_threshold, rumination_min_threshold, iot_api_key)
-      VALUES (1, 'مزرعة الواحة النموذجية للألبان', 'المنطقة الزراعية، القطاع الشمالي', 39.3, 320, ?)
-    `).run(defaultMasterKey);
+      INSERT INTO farm_settings (id, farm_name, location, fever_threshold, rumination_min_threshold, iot_api_key, farm_id)
+      VALUES (1, 'مزرعة الواحة النموذجية للألبان', 'المنطقة الزراعية، القطاع الشمالي', 39.3, 320, ?, ?)
+    `).run(defaultMasterKey, defaultFarmId);
   } else {
     // Eradicate hardcoded legacy token if present in DB
     db.prepare(`
       UPDATE farm_settings
-      SET iot_api_key = ?
-      WHERE id = 1 AND (iot_api_key = 'cowmonitor-secret-token-2026' OR iot_api_key IS NULL)
-    `).run(defaultMasterKey);
+      SET iot_api_key = ?, farm_id = COALESCE(farm_id, ?)
+      WHERE id = 1 AND (iot_api_key = 'cowmonitor-secret-token-2026' OR iot_api_key IS NULL OR farm_id IS NULL)
+    `).run(defaultMasterKey, defaultFarmId);
+  }
+
+  // Migrate legacy rule_configurations global UNIQUE(version) to per-farm UNIQUE(farm_id, version)
+  try {
+    const rcDef = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='rule_configurations'").get();
+    if (rcDef && rcDef.sql && !rcDef.sql.includes('UNIQUE(farm_id, version)')) {
+      db.transaction(() => {
+        db.prepare('DROP TABLE IF EXISTS rule_configurations_new').run();
+        db.prepare(`
+          CREATE TABLE rule_configurations_new (
+            id TEXT PRIMARY KEY,
+            version TEXT NOT NULL,
+            name TEXT NOT NULL,
+            is_active INTEGER DEFAULT 1,
+            is_shadow INTEGER DEFAULT 0,
+            fever_threshold REAL DEFAULT 39.3,
+            rumination_drop_min INTEGER DEFAULT 320,
+            estrus_activity_min INTEGER DEFAULT 210,
+            estrus_rumination_max INTEGER DEFAULT 360,
+            battery_warning_threshold INTEGER DEFAULT 15,
+            notes TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            farm_id TEXT DEFAULT 'farm-default',
+            UNIQUE(farm_id, version)
+          )
+        `).run();
+        db.prepare(`
+          INSERT INTO rule_configurations_new (
+            id, version, name, is_active, is_shadow, fever_threshold, rumination_drop_min,
+            estrus_activity_min, estrus_rumination_max, battery_warning_threshold, notes, created_at, farm_id
+          )
+          SELECT id, version, name, is_active, is_shadow, fever_threshold, rumination_drop_min,
+            estrus_activity_min, estrus_rumination_max, battery_warning_threshold, notes, created_at, COALESCE(farm_id, 'farm-default')
+          FROM rule_configurations
+        `).run();
+        db.prepare('DROP TABLE rule_configurations').run();
+        db.prepare('ALTER TABLE rule_configurations_new RENAME TO rule_configurations').run();
+        db.prepare('CREATE INDEX IF NOT EXISTS idx_rule_configs_farm ON rule_configurations(farm_id)').run();
+      })();
+    }
+  } catch (err) {
+    console.warn('rule_configurations migration note:', err.message);
   }
 
   // Seed default versioned rule configurations (Production vs Shadow Mode)
@@ -575,7 +618,7 @@ export function initDatabase() {
         id, version, name, is_active, is_shadow, fever_threshold, rumination_drop_min,
         estrus_activity_min, estrus_rumination_max, battery_warning_threshold, notes, farm_id
       ) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(version) DO NOTHING
+      ON CONFLICT(farm_id, version) DO NOTHING
     `);
 
     // 1. Production Rule Configuration (v2.4-production)

@@ -11,6 +11,20 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
   const [scannedResult, setScannedResult] = useState(null);
   const scannerRef = useRef(null);
   const isStoppingRef = useRef(false);
+  const selectTimeoutRef = useRef(null);
+  const notFoundTimeoutRef = useRef(null);
+  const cowsRef = useRef(cows);
+  const onCloseRef = useRef(onClose);
+  const onSelectCowRef = useRef(onSelectCow);
+
+  useEffect(() => {
+    cowsRef.current = cows;
+  }, [cows]);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    onSelectCowRef.current = onSelectCow;
+  }, [onClose, onSelectCow]);
 
   const safeStopScanner = useCallback(async () => {
     if (scannerRef.current && !isStoppingRef.current) {
@@ -30,9 +44,17 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
   }, []);
 
   const handleClose = useCallback(async () => {
+    if (selectTimeoutRef.current) {
+      clearTimeout(selectTimeoutRef.current);
+      selectTimeoutRef.current = null;
+    }
+    if (notFoundTimeoutRef.current) {
+      clearTimeout(notFoundTimeoutRef.current);
+      notFoundTimeoutRef.current = null;
+    }
     await safeStopScanner();
-    onClose();
-  }, [safeStopScanner, onClose]);
+    if (onCloseRef.current) onCloseRef.current();
+  }, [safeStopScanner]);
 
   useModalAccessibility({ isOpen: true, onClose: handleClose, modalRef });
 
@@ -41,26 +63,34 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
     setScannedResult(rawText);
     setNotFoundMsg(null);
 
-    // Extract digits or tag pattern
-    const matchedNumber = rawText.replace(/\D/g, '');
-    const foundCow = cows.find(c => c.tagNumber === matchedNumber || rawText.includes(c.tagNumber));
+    const trimmed = String(rawText || '').trim();
+    const digitsOnly = trimmed.replace(/\D/g, '');
+    const list = cowsRef.current || [];
+    const foundCow = list.find(c => {
+      const tag = String(c.tagNumber || '').trim();
+      if (!tag) return false;
+      return tag.toLowerCase() === trimmed.toLowerCase() || (digitsOnly && tag === digitsOnly);
+    });
 
     if (foundCow) {
-      setTimeout(async () => {
+      if (selectTimeoutRef.current) clearTimeout(selectTimeoutRef.current);
+      selectTimeoutRef.current = setTimeout(async () => {
         await safeStopScanner();
-        onSelectCow(foundCow);
-        onClose();
+        if (onSelectCowRef.current) onSelectCowRef.current(foundCow);
+        if (onCloseRef.current) onCloseRef.current();
       }, 700);
     } else {
       // In-UI notification instead of blocking alert()
       setNotFoundMsg(`تم مسح الكود: "${rawText}"، لكن لم يتم العثور على بقرة مسجلة بهذا الرقم.`);
-      setTimeout(() => setNotFoundMsg(null), 5000);
+      if (notFoundTimeoutRef.current) clearTimeout(notFoundTimeoutRef.current);
+      notFoundTimeoutRef.current = setTimeout(() => setNotFoundMsg(null), 5000);
     }
-  }, [cows, onClose, onSelectCow, safeStopScanner]);
+  }, [safeStopScanner]);
 
   useEffect(() => {
     const readerId = "cow-qr-reader";
     let html5QrCode = null;
+    let isCancelled = false;
 
     async function startScanner() {
       try {
@@ -77,19 +107,24 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
           { facingMode: "environment" },
           config,
           (decodedText) => {
-            handleTagDetected(decodedText);
+            if (!isCancelled) handleTagDetected(decodedText);
           },
           () => {}
         );
       } catch (err) {
-        console.warn("Camera start failed, showing fallback:", err);
-        setErrorMsg("تعذر فتح الكاميرا (يرجى السماح بالوصول للكاميرا أو استخدام الاختيار السريع أدناه).");
+        if (!isCancelled) {
+          console.warn("Camera start failed, showing fallback:", err);
+          setErrorMsg("تعذر فتح الكاميرا (يرجى السماح بالوصول للكاميرا أو استخدام الاختيار السريع أدناه).");
+        }
       }
     }
 
     startScanner();
 
     return () => {
+      isCancelled = true;
+      if (selectTimeoutRef.current) clearTimeout(selectTimeoutRef.current);
+      if (notFoundTimeoutRef.current) clearTimeout(notFoundTimeoutRef.current);
       safeStopScanner();
     };
   }, [handleTagDetected, safeStopScanner]);

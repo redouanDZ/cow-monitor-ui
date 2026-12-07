@@ -14,9 +14,17 @@ import {
   handleRouteError
 } from '../middleware/validation.js';
 import { requirePermission } from '../middleware/auth.js';
-import { PERMISSIONS } from '../auth/permissions.js';
+import { hasPermission, PERMISSIONS } from '../auth/permissions.js';
 
 const router = express.Router();
+
+const STATUS_LABELS = {
+  lactating: 'حلوب نشطة',
+  dry: 'فترة تجفيف',
+  estrus: 'فترة شبق (جاهزة للتلقيح)',
+  treatment: 'تحت العلاج',
+  pregnant: 'عشار مؤكد'
+};
 
 export function createCowsRouter(broadcast) {
   // GET /api/cows - List all cows in the active farm
@@ -152,31 +160,44 @@ export function createCowsRouter(broadcast) {
       const id = `cow-${tagNumber}`;
       const devId = deviceId || `ESP32-CM-${tagNumber}`;
 
-      const insert = db.prepare(`
-        INSERT INTO cows (
-          id, tag_number, name, breed, barn_group, status, status_label,
-          device_id, collar_battery, signal_rssi, temperature, rumination, activity_index, farm_id
-        ) VALUES (
-          ?, ?, ?, ?, ?, 'lactating', 'حلوب نشطة',
-          ?, 100, -55, 38.5, 480, 100, ?
-        )
-      `);
-
-      insert.run(id, tagNumber, name, breed || 'هولشتاين (Holstein)', group || 'حظيرة الحليب (أ)', devId, farmId);
+      // منع اختطاف أو إعادة تعيين طوق مملوك لمزرعة أخرى
+      const existingDevice = db.prepare('SELECT id, farm_id FROM devices WHERE device_id = ?').get(devId);
+      if (existingDevice && existingDevice.farm_id && existingDevice.farm_id !== farmId) {
+        return res.status(409).json({
+          success: false,
+          error: 'معرّف طوق التتبع (deviceId) مسجل بالفعل لمزرعة أخرى'
+        });
+      }
 
       // توليد مفتاح تشفير عشوائي آمن خاص بهذا الطوق
       const collarSecretKey = crypto.randomBytes(32).toString('hex');
 
-      // Pair or create device with unique secret_key and farm_id
-      db.prepare(`
-        INSERT INTO devices (id, device_id, battery_level, signal_rssi, status, cow_id, secret_key, farm_id)
-        VALUES (?, ?, 100, -55, 'online', ?, ?, ?)
-        ON CONFLICT(device_id) DO UPDATE SET 
-          cow_id = excluded.cow_id, 
-          status = 'online',
-          farm_id = excluded.farm_id,
-          secret_key = COALESCE(devices.secret_key, excluded.secret_key)
-      `).run(`dev-${tagNumber}`, devId, id, collarSecretKey, farmId);
+      db.transaction(() => {
+        db.prepare(`
+          INSERT INTO cows (
+            id, tag_number, name, breed, barn_group, status, status_label,
+            device_id, collar_battery, signal_rssi, temperature, rumination, activity_index, farm_id
+          ) VALUES (
+            ?, ?, ?, ?, ?, 'lactating', 'حلوب نشطة',
+            ?, 100, -55, 38.5, 480, 100, ?
+          )
+        `).run(id, tagNumber, name, breed || 'هولشتاين (Holstein)', group || 'حظيرة الحليب (أ)', devId, farmId);
+
+        // Pair or create device with unique secret_key and farm_id
+        db.prepare(`
+          INSERT INTO devices (id, device_id, battery_level, signal_rssi, status, cow_id, secret_key, farm_id)
+          VALUES (?, ?, 100, -55, 'online', ?, ?, ?)
+          ON CONFLICT(device_id) DO UPDATE SET 
+            cow_id = excluded.cow_id, 
+            status = 'online',
+            farm_id = excluded.farm_id,
+            secret_key = COALESCE(devices.secret_key, excluded.secret_key)
+        `).run(`dev-${tagNumber}`, devId, id, collarSecretKey, farmId);
+      })();
+
+      const savedDevice = db.prepare('SELECT secret_key FROM devices WHERE device_id = ?').get(devId);
+      const effectiveSecret = savedDevice?.secret_key || collarSecretKey;
+      const canViewSecret = hasPermission(req.userRole, PERMISSIONS.PAIR_COLLAR, Boolean(req.user?.is_system_admin));
 
       logAudit(req.user?.id, farmId, 'REGISTER_COW', 'cow', id, { tagNumber, name, deviceId: devId }, req.ip);
 
@@ -188,7 +209,7 @@ export function createCowsRouter(broadcast) {
         success: true,
         cowId: id,
         deviceId: devId,
-        secretKey: collarSecretKey,
+        ...(canViewSecret ? { secretKey: effectiveSecret } : {}),
         message: 'تم تسجيل البقرة وربط الطوق بنجاح'
       });
     } catch (err) {
@@ -211,15 +232,50 @@ export function createCowsRouter(broadcast) {
 
       const { name, group, breed, status } = req.body || {};
 
+      let cleanName = null;
+      if (name !== undefined) {
+        if (typeof name !== 'string' || !name.trim() || name.trim().length > 50) {
+          return res.status(400).json({ success: false, error: 'VALIDATION_ERROR: اسم البقرة غير صالح (1-50 حرفاً)' });
+        }
+        cleanName = name.trim();
+      }
+
+      let cleanGroup = null;
+      if (group !== undefined) {
+        if (typeof group !== 'string' || !group.trim() || group.trim().length > 60) {
+          return res.status(400).json({ success: false, error: 'VALIDATION_ERROR: اسم الحظيرة غير صالح (1-60 حرفاً)' });
+        }
+        cleanGroup = group.trim();
+      }
+
+      let cleanBreed = null;
+      if (breed !== undefined) {
+        if (typeof breed !== 'string' || !breed.trim() || breed.trim().length > 60) {
+          return res.status(400).json({ success: false, error: 'VALIDATION_ERROR: السلالة غير صالحة (1-60 حرفاً)' });
+        }
+        cleanBreed = breed.trim();
+      }
+
+      let cleanStatus = null;
+      let cleanStatusLabel = null;
+      if (status !== undefined) {
+        if (typeof status !== 'string' || !STATUS_LABELS[status]) {
+          return res.status(400).json({ success: false, error: 'VALIDATION_ERROR: حالة البقرة غير صالحة' });
+        }
+        cleanStatus = status;
+        cleanStatusLabel = STATUS_LABELS[status];
+      }
+
       db.prepare(`
         UPDATE cows SET
           name = COALESCE(?, name),
           barn_group = COALESCE(?, barn_group),
           breed = COALESCE(?, breed),
           status = COALESCE(?, status),
+          status_label = COALESCE(?, status_label),
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ? AND farm_id = ?
-      `).run(name, group, breed, status, cow.id, farmId);
+      `).run(cleanName, cleanGroup, cleanBreed, cleanStatus, cleanStatusLabel, cow.id, farmId);
 
       logAudit(req.user?.id, farmId, 'UPDATE_COW', 'cow', cow.id, req.body, req.ip);
 

@@ -255,7 +255,9 @@ export default function AddCowModal({ onClose, onAddCow }) {
                   <option value="هولشتاين (Holstein)">هولشتاين (Holstein)</option>
                   <option value="مونتبليارد (Montbéliarde)">مونتبليارد (Montbéliarde)</option>
                   <option value="جيرسي (Jersey)">جيرسي (Jersey)</option>
+                  <option value="براون سويس (Brown Swiss)">براون سويس (Brown Swiss)</option>
                   <option value="سيمينتال (Simmental)">سيمينتال (Simmental)</option>
+                  <option value="بلدي محلي">بلدي محلي</option>
                 </select>
               </div>
 
@@ -275,6 +277,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
                   <option value="حظيرة العزل الصحي">حظيرة العزل الصحي</option>
                   <option value="حظيرة التجفيف">حظيرة التجفيف</option>
                   <option value="حظيرة الأمهات الحوامل">حظيرة الأمهات الحوامل</option>
+                  <option value="حظيرة حديثي الولادة">حظيرة حديثي الولادة</option>
                 </select>
               </div>
             </div>

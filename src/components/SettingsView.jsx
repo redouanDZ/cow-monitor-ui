@@ -21,15 +21,16 @@ import { useAuth } from '../context/useAuth';
 import { sound } from '../services/soundAlerts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 
-export default function SettingsView({ farmStats }) {
+export default function SettingsView({ farmStats, onRefresh }) {
   const { role, activeFarm, activeFarmId, hasPermission } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState('thresholds'); // 'thresholds' | 'preferences' | 'team'
   
-  // Settings Form State
-  const [farmName, setFarmName] = useState(farmStats?.farmName || '');
-  const [location, setLocation] = useState(farmStats?.location || '');
-  const [feverThreshold, setFeverThreshold] = useState(farmStats?.feverThreshold || 39.3);
-  const [ruminationThreshold, setRuminationThreshold] = useState(farmStats?.ruminationMinThreshold || 320);
+  // Settings Form State (null = use latest farmStats prop until user edits)
+  const [formDraft, setFormDraft] = useState({});
+  const farmName = formDraft.farmName ?? farmStats?.farmName ?? '';
+  const location = formDraft.location ?? farmStats?.location ?? '';
+  const feverThreshold = formDraft.feverThreshold ?? farmStats?.feverThreshold ?? 39.3;
+  const ruminationThreshold = formDraft.ruminationThreshold ?? farmStats?.ruminationMinThreshold ?? 320;
   const [saved, setSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -65,21 +66,18 @@ export default function SettingsView({ farmStats }) {
   const canEditSettings = hasPermission('edit_farm_settings');
   const canManageTeam = hasPermission('manage_users_and_invites');
 
-  const [prevStats, setPrevStats] = useState(farmStats);
-  if (farmStats !== prevStats) {
-    setPrevStats(farmStats);
-    if (farmStats?.farmName) setFarmName(farmStats.farmName);
-    if (farmStats?.location) setLocation(farmStats.location);
-    if (farmStats?.feverThreshold) setFeverThreshold(farmStats.feverThreshold);
-    if (farmStats?.ruminationMinThreshold) setRuminationThreshold(farmStats.ruminationMinThreshold);
-  }
-
   useEffect(() => {
+    let ignore = false;
     async function loadMembers() {
       const list = await api.getFarmMembers();
-      setMembers(list);
+      if (!ignore) {
+        setMembers(list);
+      }
     }
     loadMembers();
+    return () => {
+      ignore = true;
+    };
   }, [activeFarmId]);
 
   // Apply Theme Change
@@ -144,6 +142,10 @@ export default function SettingsView({ farmStats }) {
 
       if (res && res.success) {
         setSaved(true);
+        setFormDraft({});
+        if (typeof onRefresh === 'function') {
+          await onRefresh();
+        }
         setTimeout(() => setSaved(false), 2500);
       } else {
         setErrorMsg(res?.error || 'تعذر حفظ الإعدادات في الخادم');
@@ -159,7 +161,8 @@ export default function SettingsView({ farmStats }) {
     e.preventDefault();
     setErrorMsg('');
     try {
-      const res = await api.createFarmInvite(inviteEmail, inviteRole);
+      const targetFarmId = activeFarmId || activeFarm?.id || 'farm-default';
+      const res = await api.createInvitation(targetFarmId, inviteEmail, inviteRole);
       if (res && res.success) {
         setInviteResult(res);
       } else {
@@ -300,7 +303,7 @@ export default function SettingsView({ farmStats }) {
                   id="settings-farm-name"
                   type="text" 
                   value={farmName} 
-                  onChange={(e) => setFarmName(e.target.value)} 
+                  onChange={(e) => setFormDraft(prev => ({ ...prev, farmName: e.target.value }))} 
                   disabled={!canEditSettings}
                   className="w-full" 
                 />
@@ -313,7 +316,7 @@ export default function SettingsView({ farmStats }) {
                   id="settings-farm-location"
                   type="text" 
                   value={location} 
-                  onChange={(e) => setLocation(e.target.value)} 
+                  onChange={(e) => setFormDraft(prev => ({ ...prev, location: e.target.value }))} 
                   disabled={!canEditSettings}
                   className="w-full" 
                 />
@@ -339,7 +342,7 @@ export default function SettingsView({ farmStats }) {
                   max="40.5" 
                   step="0.1" 
                   value={feverThreshold}
-                  onChange={(e) => setFeverThreshold(e.target.value)}
+                  onChange={(e) => setFormDraft(prev => ({ ...prev, feverThreshold: e.target.value }))}
                   disabled={!canEditSettings}
                   style={{ width: '100%', cursor: canEditSettings ? 'pointer' : 'not-allowed' }}
                 />
@@ -360,7 +363,7 @@ export default function SettingsView({ farmStats }) {
                   max="450" 
                   step="10" 
                   value={ruminationThreshold}
-                  onChange={(e) => setRuminationThreshold(e.target.value)}
+                  onChange={(e) => setFormDraft(prev => ({ ...prev, ruminationThreshold: e.target.value }))}
                   disabled={!canEditSettings}
                   style={{ width: '100%', cursor: canEditSettings ? 'pointer' : 'not-allowed' }}
                 />
@@ -395,7 +398,7 @@ export default function SettingsView({ farmStats }) {
               <span>مظهر واجهة المستخدم (الوضع الفاتح / الداكن)</span>
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
-              اختر الوضع الداكن لتوفير بطارية الجهاز أثناء العمل الليلي وتحقيق تباين مريح للعين (تباين $\ge 4.5:1$).
+              اختر الوضع الداكن لتوفير بطارية الجهاز أثناء العمل الليلي وتحقيق تباين مريح للعين (تباين 4.5:1 أو أعلى).
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>

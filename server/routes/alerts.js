@@ -1,7 +1,7 @@
 import express from 'express';
 import db, { logAudit } from '../database.js';
 import { validateIdParam, handleRouteError } from '../middleware/validation.js';
-import { requirePermission } from '../middleware/auth.js';
+import { requirePermission, parseUtcTimestampMs } from '../middleware/auth.js';
 import { PERMISSIONS } from '../auth/permissions.js';
 
 const router = express.Router();
@@ -180,9 +180,9 @@ export function createAlertsRouter(broadcast) {
       // Reviewer name is strictly drawn from authenticated user context, never from body
       const reviewer = req.user?.name || req.user?.email || (userRole === 'vet' ? 'د. كريم البيطري' : 'طبيب بيطري معتمد');
 
-      // Compute response_minutes from alert creation
-      const alertTime = new Date(alert.created_at).getTime();
-      const responseMinutes = Math.max(0, Math.round((Date.now() - alertTime) / (60 * 1000)));
+      // Compute response_minutes from alert creation (parsing SQLite UTC timestamps accurately)
+      const alertTime = parseUtcTimestampMs(alert.created_at);
+      const responseMinutes = isNaN(alertTime) ? 0 : Math.max(0, Math.round((Date.now() - alertTime) / (60 * 1000)));
 
       // Insert new review into history (maintains complete historical trail, latest row is active)
       const reviewInsert = db.prepare(`
@@ -200,8 +200,10 @@ export function createAlertsRouter(broadcast) {
         farmId
       );
 
-      // Mark alert acknowledged if confirmed or false_positive
-      db.prepare('UPDATE alerts SET acknowledged = 1 WHERE id = ?').run(alert.id);
+      // Mark alert acknowledged if confirmed or false_positive (keep open if uncertain)
+      if (verdict === 'confirmed' || verdict === 'false_positive') {
+        db.prepare('UPDATE alerts SET acknowledged = 1 WHERE id = ?').run(alert.id);
+      }
 
       const reviewData = {
         id: reviewInsert.lastInsertRowid,

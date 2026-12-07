@@ -68,8 +68,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Bypass API and WebSocket
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws')) {
+  // Only cache same-origin GET requests; bypass API and WebSocket
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws')) {
     return;
   }
 

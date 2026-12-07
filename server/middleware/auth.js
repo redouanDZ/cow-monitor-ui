@@ -12,6 +12,28 @@ import { hasPermission } from '../auth/permissions.js';
 
 const SLIDING_SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours sliding window
 const ABSOLUTE_SESSION_MAX_MS = 7 * 24 * 60 * 60 * 1000; // 7 days absolute cap
+const ALLOWED_RESOURCE_TABLES = new Set([
+  'cows',
+  'devices',
+  'alerts',
+  'medical_notes',
+  'manual_events',
+  'insemination_outcomes',
+  'rule_configurations'
+]);
+
+/**
+ * تحويل طوابع الوقت من SQLite (YYYY-MM-DD HH:MM:SS بتوقيت UTC) أو ISO-8601 إلى ميلي ثانية بدقة
+ */
+export function parseUtcTimestampMs(ts) {
+  if (!ts) return NaN;
+  if (typeof ts === 'number') return ts;
+  const s = String(ts).trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(s)) {
+    return Date.parse(s.replace(' ', 'T') + 'Z');
+  }
+  return Date.parse(s);
+}
 
 /**
  * استخراج رمز الجلسة والتحقق من صلاحيتها في قاعدة البيانات
@@ -69,8 +91,8 @@ export function requireAuth(req, res, next) {
   }
 
   const now = Date.now();
-  const sessionCreated = new Date(sessionRow.session_created_at).getTime();
-  const sessionExpires = new Date(sessionRow.expires_at).getTime();
+  const sessionCreated = parseUtcTimestampMs(sessionRow.session_created_at);
+  const sessionExpires = parseUtcTimestampMs(sessionRow.expires_at);
 
   // فحص السقف المطلق للجلسة (7 أيام)
   if (now - sessionCreated > ABSOLUTE_SESSION_MAX_MS) {
@@ -206,6 +228,9 @@ export function requirePermission(permissionName) {
  * التحقق من انتماء المورد لمزرعة المستخدم، وإرجاع 404 بدلاً من 403 لمنع تسريب وجود المورد
  */
 export function verifyResourceBelongsToFarm(table, resourceId, farmId) {
+  if (!ALLOWED_RESOURCE_TABLES.has(table)) {
+    return false;
+  }
   try {
     const row = db.prepare(`SELECT id FROM ${table} WHERE id = ? AND farm_id = ?`).get(resourceId, farmId);
     return Boolean(row);

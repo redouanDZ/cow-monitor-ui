@@ -136,7 +136,10 @@ async function runTests() {
     }
     assert(vetReview.status === 201 && vetRevJson.success, 'الطبيب يسجل مراجعة التنبيه بنجاح');
     assert(vetRevJson.review.reviewer === 'د. سامي البيطري', 'اسم المراجع مأخوذ من المستخدم المصادق وليس من الجسم');
-    assert(vetRevJson.review.responseMinutes >= 29, 'تم احتساب زمن الاستجابة response_minutes بنجاح');
+    assert(
+      vetRevJson.review.responseMinutes >= 28 && vetRevJson.review.responseMinutes <= 32,
+      `تم احتساب زمن الاستجابة response_minutes بدقة UTC (${vetRevJson.review.responseMinutes} دقيقة)`
+    );
     console.log(`  ✅ [PASSED] الطبيب سجل المراجعة بنجاح (زمن الاستجابة: ${vetRevJson.review.responseMinutes} دقيقة)`);
 
     // Vet re-reviews same alert (History preserved)
@@ -243,6 +246,24 @@ async function runTests() {
     const csvContent = await vetExportCsv.text();
     assert(csvContent.includes('record_type') && csvContent.includes('alert') && csvContent.includes('manual_event'), 'محتوى CSV يدمج التنبيهات والمراجعات والأحداث الفائتة');
     console.log('  ✅ [PASSED] تصدير حزمة البيانات بصيغة CSV ناجح مع التحقق من الصلاحيات');
+
+    // Herd AI triage lameness & property mapping verification
+    db.prepare(`
+      INSERT OR REPLACE INTO cows (id, tag_number, name, breed, barn_group, status, status_label, temperature, activity_index, rumination, farm_id)
+      VALUES ('cow-rev-lame', 'TAG-903', 'بقرة عرجاء', 'هولشتاين', 'حظيرة الحليب', 'lactating', 'حلوب', 38.5, 45, 480, ?)
+    `).run(testFarmId);
+    db.prepare(`
+      INSERT OR REPLACE INTO cow_baselines (cow_id, farm_id, mean_temp, std_temp, mean_activity, std_activity, mean_rumination, std_rumination)
+      VALUES ('cow-rev-lame', ?, 38.5, 0.25, 100, 18, 480, 35)
+    `).run(testFarmId);
+
+    const triageCheck = await apiFetch('/api/ai/herd-triage', { headers: { 'Cookie': vetCookie } });
+    const triageJson = await triageCheck.json();
+    assert(
+      triageJson.success &&
+      triageJson.triage.lamenessAlerts.some(c => c.id === 'cow-rev-lame' && c.lamenessRiskScore >= 70),
+      'مسار herd-triage يرصد العرج ويصنفه في lamenessAlerts بدقة'
+    );
 
     console.log('\n--- 6. فحص استبدال الأرقام الثابتة في /api/ai/model-metrics ---');
     const aiMetricsRes = await apiFetch(`/api/ai/model-metrics`, {

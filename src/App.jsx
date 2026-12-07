@@ -23,6 +23,7 @@ const AlertQualityView = React.lazy(() => import('./components/AlertQualityView'
 const CowDetailModal = React.lazy(() => import('./components/CowDetailModal'));
 const AddCowModal = React.lazy(() => import('./components/AddCowModal'));
 const LoginView = React.lazy(() => import('./components/LoginView'));
+const InviteAcceptView = React.lazy(() => import('./components/InviteAcceptView'));
 
 const SuspenseLoader = () => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '300px', width: '100%' }}>
@@ -69,6 +70,9 @@ export default function App() {
   const [isLiveConnected, setIsLiveConnected] = useState(false);
   const [switchingFarm, setSwitchingFarm] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isInviteRoute, setIsInviteRoute] = useState(() => (
+    typeof window !== 'undefined' && window.location.pathname === '/invite'
+  ));
 
   // Load live data from the SQLite Backend for the active farm
   const loadBackendData = useCallback(async (showLoading = false) => {
@@ -147,26 +151,44 @@ export default function App() {
         fetchInitialData();
       },
       onTelemetryUpdate: (liveUpdate) => {
+        const mappedUpdate = {
+          ...liveUpdate,
+          ...(liveUpdate.battery !== undefined ? { collarBattery: liveUpdate.battery } : {}),
+          ...(liveUpdate.rssi !== undefined ? { signalRssi: liveUpdate.rssi } : {})
+        };
         setCows(prev => prev.map(c => (c.id === liveUpdate.cowId || c.tagNumber === liveUpdate.tagNumber) 
-          ? { ...c, ...liveUpdate } 
+          ? { ...c, ...mappedUpdate } 
           : c
         ));
         setSelectedCow(prev => {
           if (prev && (prev.id === liveUpdate.cowId || prev.tagNumber === liveUpdate.tagNumber)) {
-            return { ...prev, ...liveUpdate };
+            return { ...prev, ...mappedUpdate };
           }
           return prev;
         });
+        setDevices(prev => prev.map(d => (d.assignedCowTag && d.assignedCowTag === liveUpdate.tagNumber)
+          ? {
+              ...d,
+              status: 'online',
+              ...(liveUpdate.battery !== undefined ? { battery: liveUpdate.battery } : {}),
+              ...(liveUpdate.rssi !== undefined ? { rssi: liveUpdate.rssi } : {}),
+              lastSeen: new Date().toISOString()
+            }
+          : d
+        ));
       },
       onNewAlert: (newAlert) => {
-        setAlerts(prev => [newAlert, ...prev]);
+        setAlerts(prev => (prev.some(a => a.id === newAlert.id) ? prev : [newAlert, ...prev]));
         sound.playCriticalAlert();
       },
       onCowAdded: () => {
         loadBackendData();
       },
-      onCowDeleted: (cowId) => {
-        setCows(prev => prev.filter(c => c.id !== cowId));
+      onCowDeleted: (payload) => {
+        const deletedId = typeof payload === 'object' ? payload?.id : payload;
+        if (!deletedId) return;
+        setCows(prev => prev.filter(c => c.id !== deletedId));
+        setSelectedCow(prev => (prev && prev.id === deletedId ? null : prev));
       },
       onAlertAcknowledged: (data) => {
         setAlerts(prev => prev.map(a => a.id === data.alertId ? { ...a, acknowledged: true } : a));
@@ -175,9 +197,11 @@ export default function App() {
         setFarmStats(prev => prev ? ({ ...prev, ...updatedSettings }) : updatedSettings);
       },
       onDeviceOffline: (data) => {
-        setDevices(prev => prev.map(d => (d.id === data.deviceId || d.device_id === data.deviceId) ? { ...d, status: 'offline' } : d));
+        setDevices(prev => prev.map(d => (
+          d.deviceId === data.deviceId || d.id === data.deviceId || d.device_id === data.deviceId
+        ) ? { ...d, status: 'offline' } : d));
         if (data.alert) {
-          setAlerts(prev => [data.alert, ...prev]);
+          setAlerts(prev => (prev.some(a => a.id === data.alert.id) ? prev : [data.alert, ...prev]));
           sound.playCriticalAlert();
         }
       }
@@ -209,6 +233,14 @@ export default function App() {
       setSwitchingFarm(false);
     }
   };
+
+  if (isInviteRoute) {
+    return (
+      <React.Suspense fallback={<SuspenseLoader />}>
+        <InviteAcceptView onDone={() => setIsInviteRoute(false)} />
+      </React.Suspense>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -607,7 +639,9 @@ export default function App() {
 
           {activeTab === 'settings' && (
             <SettingsView 
+              key={activeFarmId || 'default'}
               farmStats={farmStats}
+              onRefresh={() => loadBackendData(false)}
             />
           )}
 

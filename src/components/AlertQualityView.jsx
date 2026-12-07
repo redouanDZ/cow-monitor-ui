@@ -64,8 +64,11 @@ export default function AlertQualityView() {
     setRefreshTrigger(prev => prev + 1);
   };
 
-  const handleExportCsv = () => {
-    window.open('/api/export/dataset?format=csv', '_blank');
+  const handleExportCsv = async () => {
+    const res = await api.exportDatasetCsv();
+    if (!res?.success) {
+      setError(res?.error || 'تعذر تصدير حزمة البيانات CSV');
+    }
   };
 
   const getAlertIcon = (type) => {

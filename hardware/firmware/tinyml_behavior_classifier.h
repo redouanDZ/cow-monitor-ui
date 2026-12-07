@@ -44,8 +44,9 @@ public:
   static const int WINDOW_SIZE = 64; // ~1.28 seconds window at 50Hz
 
   static EthogramFeatures extractFeatures(const float ax[], const float ay[], const float az[], int count) {
-    EthogramFeatures feat;
+    EthogramFeatures feat = {};
     if (count <= 0) return feat;
+    if (count > WINDOW_SIZE) count = WINDOW_SIZE;
 
     float sumMag = 0.0f;
     float magnitudes[WINDOW_SIZE];
@@ -88,8 +89,8 @@ public:
     feat.pitchAngleDeg = atan2f(-avgAx, sqrtf(avgAy * avgAy + avgAz * avgAz)) * (180.0f / 3.14159265f);
     feat.rollAngleDeg  = atan2f(avgAy, avgAz) * (180.0f / 3.14159265f);
 
-    // Chewing frequency estimate (ZCR at 50Hz sampling: freq ~ zcr * 25Hz)
-    feat.chewingCadenceHz = feat.zeroCrossingRate * 25.0f * 0.5f;
+    // Chewing frequency estimate (2 zero-crossings per cycle at 50Hz -> freq = zcr * (50 / 2) = zcr * 25Hz)
+    feat.chewingCadenceHz = feat.zeroCrossingRate * 25.0f;
 
     return feat;
   }

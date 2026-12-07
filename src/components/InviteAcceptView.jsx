@@ -1,0 +1,240 @@
+import React, { useEffect, useState } from 'react';
+import { Activity, AlertCircle, CheckCircle2, UserPlus, Lock, User } from 'lucide-react';
+import { api } from '../services/api';
+
+export default function InviteAcceptView({ onDone }) {
+  const [token] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('token') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [invite, setInvite] = useState(null);
+  const [error, setError] = useState('');
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [acceptedMsg, setAcceptedMsg] = useState('');
+
+  useEffect(() => {
+    let ignore = false;
+    async function loadInvite() {
+      if (!token) {
+        setError('رابط الدعوة غير مكتمل أو يفتقد رمز التحقق');
+        setLoading(false);
+        return;
+      }
+      const res = await api.previewInvitation(token);
+      if (!ignore) {
+        if (res && res.success && res.invitation) {
+          setInvite(res.invitation);
+        } else {
+          setError(res?.error || 'رابط الدعوة غير صالح أو منتهي الصلاحية');
+        }
+        setLoading(false);
+      }
+    }
+    loadInvite();
+    return () => {
+      ignore = true;
+    };
+  }, [token]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await api.acceptInvitation({
+        token,
+        name: name.trim() || undefined,
+        password: password || undefined
+      });
+      if (res && res.success) {
+        setAcceptedMsg(res.message || 'تم تفعيل العضوية بنجاح! يمكنك الآن تسجيل الدخول.');
+      } else {
+        setError(res?.error || 'تعذر قبول الدعوة');
+      }
+    } catch (err) {
+      setError(err.message || 'حدث خطأ أثناء قبول الدعوة');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const goToLogin = () => {
+    try {
+      window.history.replaceState({}, '', '/');
+    } catch { }
+    if (typeof onDone === 'function') {
+      onDone();
+    } else {
+      window.location.href = '/';
+    }
+  };
+
+  return (
+    <div style={{
+      minHeight: '100vh',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: 'var(--bg-app)',
+      padding: '20px',
+      direction: 'rtl'
+    }}>
+      <div className="glass-card" style={{ width: '100%', maxWidth: '460px', padding: '32px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '22px' }}>
+          <div style={{
+            width: '56px',
+            height: '56px',
+            borderRadius: '16px',
+            background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#ffffff',
+            marginBottom: '12px'
+          }}>
+            <Activity size={28} />
+          </div>
+          <h1 style={{ fontSize: '22px', fontWeight: '800', margin: '0 0 6px 0' }}>
+            دعوة انضمام إلى CowMonitor
+          </h1>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
+            تفعيل العضوية والوصول إلى بيانات المزرعة
+          </p>
+        </div>
+
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-muted)' }}>
+            جاري التحقق من رابط الدعوة...
+          </div>
+        ) : acceptedMsg ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', textAlign: 'center' }}>
+            <div style={{
+              padding: '14px',
+              borderRadius: '12px',
+              background: 'var(--success-light)',
+              border: '1px solid var(--success-border)',
+              color: 'var(--success-text)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              fontWeight: '700',
+              fontSize: '14px'
+            }}>
+              <CheckCircle2 size={20} />
+              <span>{acceptedMsg}</span>
+            </div>
+            <button type="button" onClick={goToLogin} className="action-btn action-btn-primary" style={{ minHeight: '44px' }}>
+              الانتقال لتسجيل الدخول
+            </button>
+          </div>
+        ) : error && !invite ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{
+              padding: '14px',
+              borderRadius: '12px',
+              background: 'var(--critical-light)',
+              border: '1px solid var(--critical-border)',
+              color: 'var(--critical-text)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '13px',
+              fontWeight: '600'
+            }}>
+              <AlertCircle size={18} style={{ flexShrink: 0 }} />
+              <span>{error}</span>
+            </div>
+            <button type="button" onClick={goToLogin} className="action-btn" style={{ minHeight: '44px' }}>
+              العودة إلى صفحة الدخول
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{
+              padding: '12px 14px',
+              borderRadius: '10px',
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--border-card)',
+              fontSize: '13px'
+            }}>
+              <div>المزرعة: <strong>{invite?.farmName}</strong></div>
+              <div style={{ marginTop: '4px' }}>البريد المدعو: <strong dir="ltr">{invite?.email}</strong></div>
+              <div style={{ marginTop: '4px' }}>الدور الممنوح: <strong>{invite?.role}</strong></div>
+            </div>
+
+            {error && (
+              <div style={{
+                padding: '10px 12px',
+                borderRadius: '8px',
+                background: 'var(--critical-light)',
+                border: '1px solid var(--critical-border)',
+                color: 'var(--critical-text)',
+                fontSize: '13px',
+                fontWeight: '600',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}>
+                <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="invite-accept-name" className="modal-field-label">
+                الاسم الكامل (مطلوب للحسابات الجديدة)
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  id="invite-accept-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="الاسم الكامل"
+                  style={{ width: '100%', paddingRight: '38px' }}
+                />
+                <User size={16} style={{ position: 'absolute', right: '12px', top: '14px', color: 'var(--text-dim)' }} />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="invite-accept-password" className="modal-field-label">
+                كلمة المرور (10 أحرف على الأقل للحسابات الجديدة)
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  id="invite-accept-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  style={{ width: '100%', paddingRight: '38px' }}
+                />
+                <Lock size={16} style={{ position: 'absolute', right: '12px', top: '14px', color: 'var(--text-dim)' }} />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="action-btn action-btn-primary"
+              style={{ minHeight: '46px' }}
+            >
+              <UserPlus size={18} />
+              <span>{submitting ? 'جاري تفعيل العضوية...' : 'قبول الدعوة والانضمام'}</span>
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

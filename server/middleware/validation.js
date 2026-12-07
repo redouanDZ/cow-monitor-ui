@@ -198,6 +198,16 @@ export function validateFarmSettings(req, res, next) {
     req.body.location = location.trim();
   }
 
+  if (req.body?.thiStatus !== undefined) {
+    if (typeof req.body.thiStatus !== 'string' || req.body.thiStatus.trim().length > 120) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR: وصف حالة الإجهاد الحراري (thiStatus) لا يتجاوز 120 حرفاً'
+      });
+    }
+    req.body.thiStatus = req.body.thiStatus.trim();
+  }
+
   next();
 }
 

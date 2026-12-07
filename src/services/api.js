@@ -179,6 +179,17 @@ export const api = {
     });
   },
 
+  async previewInvitation(token) {
+    return await apiRequest(`/auth/invitations/${encodeURIComponent(token)}`);
+  },
+
+  async acceptInvitation({ token, name, password }) {
+    return await apiRequest('/auth/accept-invitation', {
+      method: 'POST',
+      body: JSON.stringify({ token, name, password })
+    });
+  },
+
   async getFarmMembers() {
     const res = await apiRequest('/farm/members');
     return res && res.success ? res.members : [];
@@ -335,6 +346,42 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(settings)
     });
+  },
+
+  async exportDatasetCsv() {
+    const url = `${API_BASE}/export/dataset?format=csv`;
+    const headers = {};
+    const token = getAuthToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers,
+        credentials: 'include'
+      });
+      if (!res.ok) {
+        let errMsg = 'تعذر تصدير حزمة البيانات';
+        try {
+          const j = await res.json();
+          if (j?.error) errMsg = j.error;
+        } catch { }
+        return { success: false, error: errMsg };
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `cowmonitor_dataset_${Date.now()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message || 'تعذر الاتصال بالخادم لتصدير البيانات' };
+    }
   }
 };
 

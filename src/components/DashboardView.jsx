@@ -12,17 +12,49 @@ import {
   ChevronLeft
 } from 'lucide-react';
 
-export default function DashboardView({ farmStats, cows, onSelectCow, setActiveTab }) {
+export default function DashboardView({ farmStats, cows = [], onSelectCow, setActiveTab }) {
+  const stats = farmStats || {};
   const criticalCows = cows.filter(c => c.status === 'treatment' || c.status === 'estrus');
+  const avgTemp = cows.length > 0
+    ? (cows.reduce((sum, c) => sum + (Number(c.temperature) || 38.5), 0) / cows.length).toFixed(1)
+    : '—';
+  const avgRum = stats.avgRumination ?? (cows.length > 0
+    ? Math.round(cows.reduce((sum, c) => sum + (Number(c.rumination) || 0), 0) / cows.length)
+    : 0);
+  const thiVal = stats.thiIndex ?? 71.4;
+
+  // توليد نقاط المنحنى ديناميكياً من قياسات القطيع الحالية
+  const sampleCows = cows.slice(0, 6);
+  const rumPoints = sampleCows.length > 1
+    ? sampleCows.map((c, idx) => {
+        const x = Math.round((idx / (sampleCows.length - 1)) * 500);
+        const rum = Number(c.rumination) || 450;
+        const y = Math.max(25, Math.min(155, Math.round(160 - ((rum - 150) / 450) * 125)));
+        return { x, y };
+      })
+    : [{ x: 0, y: 110 }, { x: 250, y: 80 }, { x: 500, y: 85 }];
+  const rumPath = rumPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+  const rumArea = `${rumPath} L 500 170 L 0 170 Z`;
+
+  const tempPoints = sampleCows.length > 1
+    ? sampleCows.map((c, idx) => {
+        const x = Math.round((idx / (sampleCows.length - 1)) * 500);
+        const t = Number(c.temperature) || 38.5;
+        const y = Math.max(25, Math.min(155, Math.round(145 - ((t - 37.5) / 3.5) * 105)));
+        return { x, y };
+      })
+    : [{ x: 0, y: 90 }, { x: 250, y: 85 }, { x: 500, y: 82 }];
+  const tempPath = tempPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+  const tempArea = `${tempPath} L 500 170 L 0 170 Z`;
 
   return (
     <div className="content-body">
       {/* Top Welcome & Farm Meta */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>مرحباً بك في {farmStats.farmName}</h2>
+          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>مرحباً بك في {stats.farmName || 'مزرعة CowMonitor'}</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            الموقع: {farmStats.location} | بث المؤشرات الحيوية يتم لحظياً عبر مستشعرات ESP32
+            الموقع: {stats.location || 'غير محدد'} | بث المؤشرات الحيوية يتم لحظياً عبر مستشعرات ESP32
           </p>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
@@ -44,10 +76,10 @@ export default function DashboardView({ farmStats, cows, onSelectCow, setActiveT
         <div className="metric-card">
           <div className="metric-info">
             <h4>إجمالي القطيع المفحوص</h4>
-            <div className="metric-value">{farmStats.totalCows}</div>
+            <div className="metric-value">{stats.totalCows ?? cows.length}</div>
             <div className="metric-sub" style={{ color: 'var(--primary)' }}>
               <ArrowUpRight size={14} />
-              <span>94 بقرة في مرحلة الحلب</span>
+              <span>{stats.milkingCows ?? 0} بقرة في مرحلة الحلب</span>
             </div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
@@ -58,10 +90,10 @@ export default function DashboardView({ farmStats, cows, onSelectCow, setActiveT
         <div className="metric-card">
           <div className="metric-info">
             <h4>متوسط الإنتاج اليومي للحليب</h4>
-            <div className="metric-value">{farmStats.avgMilkYield} <span style={{ fontSize: '16px', fontWeight: 'normal' }}>لتر/بقرة</span></div>
+            <div className="metric-value">{stats.avgMilkYield ?? 0} <span style={{ fontSize: '16px', fontWeight: 'normal' }}>لتر/بقرة</span></div>
             <div className="metric-sub" style={{ color: 'var(--cyan)' }}>
               <TrendingUp size={14} />
-              <span>+1.4 لتر عن الأسبوع الماضي</span>
+              <span>متصل: {stats.collarsOnline ?? 0} / {stats.collarsTotal ?? 0} طوق</span>
             </div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--cyan-light)', color: 'var(--cyan)' }}>
@@ -72,7 +104,7 @@ export default function DashboardView({ farmStats, cows, onSelectCow, setActiveT
         <div className="metric-card">
           <div className="metric-info">
             <h4>كشف حالات الشبق (Estrus)</h4>
-            <div className="metric-value" style={{ color: 'var(--warning)' }}>{farmStats.estrusDetected}</div>
+            <div className="metric-value" style={{ color: 'var(--warning)' }}>{stats.estrusDetected ?? 0}</div>
             <div className="metric-sub" style={{ color: 'var(--warning)' }}>
               <Flame size={14} />
               <span>جاهزة للتلقيح الفوري</span>
@@ -86,7 +118,7 @@ export default function DashboardView({ farmStats, cows, onSelectCow, setActiveT
         <div className="metric-card">
           <div className="metric-info">
             <h4>حالات صحية تحت المتابعة</h4>
-            <div className="metric-value" style={{ color: 'var(--critical)' }}>{farmStats.cowsUnderTreatment}</div>
+            <div className="metric-value" style={{ color: 'var(--critical)' }}>{stats.cowsUnderTreatment ?? 0}</div>
             <div className="metric-sub" style={{ color: 'var(--critical)' }}>
               <AlertTriangle size={14} />
               <span>اشتباه حمى والتهاب ضرع</span>
@@ -132,56 +164,36 @@ export default function DashboardView({ farmStats, cows, onSelectCow, setActiveT
               <line x1="0" y1="130" x2="500" y2="130" stroke="rgba(255,255,255,0.06)" strokeDasharray="4" />
 
               {/* Area 1: Rumination */}
-              <path 
-                d="M 0 120 Q 80 70 160 90 T 320 60 T 500 80 L 500 170 L 0 170 Z" 
-                fill="url(#greenGrad)" 
-              />
-              <path 
-                d="M 0 120 Q 80 70 160 90 T 320 60 T 500 80" 
-                fill="none" 
-                stroke="#10b981" 
-                strokeWidth="3" 
-              />
+              <path d={rumArea} fill="url(#greenGrad)" />
+              <path d={rumPath} fill="none" stroke="#10b981" strokeWidth="3" />
 
               {/* Area 2: Temperature Baseline */}
-              <path 
-                d="M 0 85 Q 90 95 180 80 T 360 85 T 500 78 L 500 170 L 0 170 Z" 
-                fill="url(#cyanGrad)" 
-              />
-              <path 
-                d="M 0 85 Q 90 95 180 80 T 360 85 T 500 78" 
-                fill="none" 
-                stroke="#06b6d4" 
-                strokeWidth="2.5" 
-                strokeDasharray="2"
-              />
+              <path d={tempArea} fill="url(#cyanGrad)" />
+              <path d={tempPath} fill="none" stroke="#06b6d4" strokeWidth="2.5" strokeDasharray="2" />
 
               {/* Data points */}
-              <circle cx="160" cy="90" r="5" fill="#10b981" stroke="#0e1a14" strokeWidth="2" />
-              <circle cx="320" cy="60" r="5" fill="#10b981" stroke="#0e1a14" strokeWidth="2" />
-              <circle cx="500" cy="80" r="5" fill="#10b981" stroke="#0e1a14" strokeWidth="2" />
+              {rumPoints.map((p, idx) => (
+                <circle key={idx} cx={p.x} cy={p.y} r="4.5" fill="#10b981" stroke="#0e1a14" strokeWidth="2" />
+              ))}
             </svg>
 
             {/* Labels under chart */}
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-dim)', fontSize: '12px', marginTop: '8px' }}>
-              <span>00:00 (الفجر)</span>
-              <span>04:00</span>
-              <span>08:00 (الحلبة الصباحية)</span>
-              <span>12:00 (الظهيرة)</span>
-              <span>16:00 (الحلبة المسائية)</span>
-              <span>الآن</span>
+              {sampleCows.length > 1
+                ? sampleCows.map(c => <span key={c.id}>#{c.tagNumber}</span>)
+                : <><span>00:00</span><span>12:00</span><span>الآن</span></>}
             </div>
           </div>
 
           {/* Chart Legend */}
-          <div style={{ display: 'flex', gap: '24px', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-card)', fontSize: '13px' }}>
+          <div style={{ display: 'flex', gap: '24px', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-card)', fontSize: '13px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ width: '12px', height: '12px', background: '#10b981', borderRadius: '3px' }}></span>
-              <span>متوسط دقائق الاجترار (472 دقيقة/يوم)</span>
+              <span>متوسط دقائق الاجترار ({avgRum} دقيقة/يوم)</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ width: '12px', height: '12px', background: '#06b6d4', borderRadius: '3px' }}></span>
-              <span>معدل حرارة القطيع (38.6°C)</span>
+              <span>معدل حرارة القطيع ({avgTemp}°C)</span>
             </div>
           </div>
         </div>
@@ -199,16 +211,18 @@ export default function DashboardView({ farmStats, cows, onSelectCow, setActiveT
               <Thermometer size={32} color="var(--warning)" />
               <div>
                 <div style={{ fontSize: '24px', fontWeight: '800', fontFamily: 'var(--font-latin)' }}>
-                  71.4 THI
+                  {thiVal} THI
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--warning)', fontWeight: 'bold' }}>
-                  {farmStats.thiStatus}
+                  {stats.thiStatus || 'تحذير إجهاد حراري معتدل'}
                 </div>
               </div>
             </div>
 
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '12px', lineHeight: '1.6' }}>
-              درجة حرارة الجو 31°C مع رطوبة 62%. يوصى بتشغيل مراوح التهوية وتوفير مياه باردة للحفاظ على معدل الإدرار.
+              {thiVal >= 72
+                ? 'يوصى بتشغيل مراوح التهوية وتوفير مياه باردة للحفاظ على معدل الإدرار.'
+                : 'الظروف الحرارية في الحظائر ضمن النطاق المستقر حالياً.'}
             </p>
           </div>
 

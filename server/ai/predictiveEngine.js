@@ -31,12 +31,12 @@ export function getCowBaseline(cowId, cowFallback = {}) {
     const row = db.prepare('SELECT * FROM cow_baselines WHERE cow_id = ?').get(cowId);
     if (row) {
       return {
-        meanTemp: row.mean_temp || 38.5,
-        stdTemp: row.std_temp || 0.25,
-        meanActivity: row.mean_activity || 100.0,
-        stdActivity: row.std_activity || 18.0,
-        meanRumination: row.mean_rumination || 480.0,
-        stdRumination: row.std_rumination || 35.0
+        meanTemp: row.mean_temp ?? 38.5,
+        stdTemp: row.std_temp ?? 0.25,
+        meanActivity: row.mean_activity ?? 100.0,
+        stdActivity: row.std_activity ?? 18.0,
+        meanRumination: row.mean_rumination ?? 480.0,
+        stdRumination: row.std_rumination ?? 35.0
       };
     }
   } catch {
@@ -44,11 +44,11 @@ export function getCowBaseline(cowId, cowFallback = {}) {
   }
 
   return {
-    meanTemp: cowFallback.temperature || 38.5,
+    meanTemp: cowFallback.temperature ?? 38.5,
     stdTemp: 0.25,
-    meanActivity: cowFallback.activity_index || cowFallback.activityIndex || 100.0,
+    meanActivity: cowFallback.activity_index ?? cowFallback.activityIndex ?? 100.0,
     stdActivity: 18.0,
-    meanRumination: cowFallback.rumination || 480.0,
+    meanRumination: cowFallback.rumination ?? 480.0,
     stdRumination: 35.0
   };
 }
@@ -58,9 +58,9 @@ export function getCowBaseline(cowId, cowFallback = {}) {
  * مبنية على القاعدة البيطرية الدولية (AM-PM Insemination Timing Rule)
  */
 export function analyzeEstrus(cow, customBaseline = null) {
-  const currentActivity = cow.activity_index || cow.activityIndex || 100;
-  const currentRumination = cow.rumination || 450;
-  const currentTemp = cow.temperature || 38.5;
+  const currentActivity = cow.activity_index ?? cow.activityIndex ?? 100;
+  const currentRumination = cow.rumination ?? 450;
+  const currentTemp = cow.temperature ?? 38.5;
 
   const baseline = customBaseline || getCowBaseline(cow.id, cow);
 
@@ -88,7 +88,8 @@ export function analyzeEstrus(cow, customBaseline = null) {
   let stageLabel = 'طبيعي (خارج دورة الشبق)';
   let timingUrgency = 'none';
 
-  if (isHeatConfirmed || cow.status === 'estrus' || estrusProbability >= 70) {
+  const isActiveEstrus = isHeatConfirmed || cow.status === 'estrus' || estrusProbability >= 70;
+  if (isActiveEstrus) {
     remainingHoursInWindow = Math.max(0, Math.round(windowExpiry - estimatedHoursSinceOnset));
 
     if (estimatedHoursSinceOnset < optimalWindowStart) {
@@ -127,7 +128,7 @@ export function analyzeEstrus(cow, customBaseline = null) {
     inseminationWindow: {
       hoursRemaining: remainingHoursInWindow,
       conceptionRate,
-      recommendedTiming: isHeatConfirmed 
+      recommendedTiming: isActiveEstrus
         ? `أفضل وقت للتلقيح: خلال الـ ${remainingHoursInWindow} ساعة القادمة (نسبة نجاح الإخصاب المتوقعة: ${conceptionRate}%).`
         : 'البقرة في مرحلة راحة تناسلية ولا تتطلب تدخلاً حالياً.'
     }
@@ -139,9 +140,9 @@ export function analyzeEstrus(cow, customBaseline = null) {
  * ترصد المرض قبل ظهور الأعراض السريرية بـ 24-48 ساعة عبر هبوط الاجترار وتغير الحرارة الكامنة
  */
 export function predictHealthRisks(cow, customBaseline = null) {
-  const temp = cow.temperature || 38.5;
-  const rumination = cow.rumination || 450;
-  const activity = cow.activity_index || cow.activityIndex || 100;
+  const temp = cow.temperature ?? 38.5;
+  const rumination = cow.rumination ?? 450;
+  const activity = cow.activity_index ?? cow.activityIndex ?? 100;
 
   const baseline = customBaseline || getCowBaseline(cow.id, cow);
 
@@ -216,11 +217,11 @@ export function predictHealthRisks(cow, customBaseline = null) {
 export function predictCalvingOnset(cow, customBaseline = null) {
   const isPregnant = cow.status === 'pregnant' || (cow.status_label && cow.status_label.includes('حامل'));
   if (!isPregnant) {
-    return { isCalvingImminent: false, probability: 0, status: 'ليست في الثلث الأخير من الحمل' };
+    return { isCalvingImminent: false, calvingProbability: 0, probability: 0, hoursEstimate: 'غير منطبق', status: 'ليست في الثلث الأخير من الحمل' };
   }
 
-  const temp = cow.temperature || 38.5;
-  const activity = cow.activity_index || cow.activityIndex || 100;
+  const temp = cow.temperature ?? 38.5;
+  const activity = cow.activity_index ?? cow.activityIndex ?? 100;
   const baseline = customBaseline || getCowBaseline(cow.id, cow);
 
   const tempDrop = baseline.meanTemp - temp; // Pre-calving transient hypothermia
@@ -259,8 +260,8 @@ export function predictCalvingOnset(cow, customBaseline = null) {
  * يرصد الانخفاض الحاد في نوبات المشي مع فترات ركود طويلة غير طبيعية
  */
 export function detectEarlyLameness(cow, customBaseline = null) {
-  const activity = cow.activity_index || cow.activityIndex || 100;
-  const rumination = cow.rumination || 450;
+  const activity = cow.activity_index ?? cow.activityIndex ?? 100;
+  const rumination = cow.rumination ?? 450;
   const baseline = customBaseline || getCowBaseline(cow.id, cow);
 
   const zAct = calculateZScore(activity, baseline.meanActivity, baseline.stdActivity);

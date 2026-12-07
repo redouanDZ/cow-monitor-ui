@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import db, { logAudit } from '../database.js';
 import { handleRouteError, validateIdParam } from '../middleware/validation.js';
 import { requirePermission } from '../middleware/auth.js';
-import { PERMISSIONS } from '../auth/permissions.js';
+import { hasPermission, PERMISSIONS } from '../auth/permissions.js';
 
 const router = express.Router();
 
@@ -12,6 +12,7 @@ export function createDevicesRouter() {
   router.get('/', (req, res) => {
     try {
       const farmId = req.farmId || 'farm-default';
+      const canViewSecrets = hasPermission(req.userRole, PERMISSIONS.PAIR_COLLAR, Boolean(req.user?.is_system_admin));
 
       const devices = db.prepare(`
         SELECT 
@@ -30,7 +31,9 @@ export function createDevicesRouter() {
         LEFT JOIN cows c ON d.cow_id = c.id
         WHERE d.farm_id = ?
         ORDER BY d.last_seen DESC
-      `).all(farmId);
+      `).all(farmId).map(dev => (
+        canViewSecrets ? dev : { ...dev, secretKey: null }
+      ));
 
       return res.json({ success: true, devices });
     } catch (err) {

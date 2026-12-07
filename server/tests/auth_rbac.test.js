@@ -391,6 +391,43 @@ async function runTestSuite() {
     const previewInviteRes = await fetch(`${BASE_URL}/api/auth/invitations/${inviteJson.token}`);
     assert(previewInviteRes.status === 200, 'معاينة رابط الدعوة بنجاح بدون تسجيل دخول');
 
+    // Case G: Cross-Tenant Invitation IDOR Blocked (Alpha owner cannot invite to Farm Beta)
+    const crossTenantInviteRes = await fetch(`${BASE_URL}/api/auth/farms/farm-beta/invitations`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cookie': ownerCookie,
+        'Origin': BASE_URL
+      },
+      body: JSON.stringify({ email: 'attacker@alpha.com', role: 'owner' })
+    });
+    assert(crossTenantInviteRes.status === 403, 'منع مالك مزرعة ألفا من إنشاء دعوة لمزرعة بيتا (403 IDOR Guard)');
+
+    // Case H: secretKey hidden from farmer on GET /api/devices, visible to owner
+    const farmerDevicesRes = await fetch(`${BASE_URL}/api/devices`, {
+      headers: { 'Cookie': farmerCookie }
+    });
+    const farmerDevicesJson = await farmerDevicesRes.json();
+    assert(
+      farmerDevicesRes.status === 200 && farmerDevicesJson.devices.every(d => d.secretKey === null),
+      'حجب secretKey عن الفلاح في GET /api/devices'
+    );
+
+    const ownerDevicesRes = await fetch(`${BASE_URL}/api/devices`, {
+      headers: { 'Cookie': ownerCookie }
+    });
+    const ownerDevicesJson = await ownerDevicesRes.json();
+    assert(
+      ownerDevicesRes.status === 200 && (ownerDevicesJson.devices.length === 0 || ownerDevicesJson.devices.some(d => Boolean(d.secretKey))),
+      'إتاحة secretKey لمالك المزرعة في GET /api/devices لغرض برمجة ESP32'
+    );
+
+    // Case I: Farmer cannot access security-logs
+    const farmerSecLogsRes = await fetch(`${BASE_URL}/api/telemetry/security-logs`, {
+      headers: { 'Cookie': farmerCookie }
+    });
+    assert(farmerSecLogsRes.status === 403, 'منع الفلاح من قراءة سجلات التدقيق الأمني (403)');
+
     // -------------------------------------------------------------
     // Test 6: Multi-Tenant Farm Isolation & 404 Hidden Non-Disclosure
     // -------------------------------------------------------------
@@ -441,6 +478,22 @@ async function runTestSuite() {
     const alphaCowsJson = await alphaCowsRes.json();
     const hasBetaCow = alphaCowsJson.cows.some(c => c.tagNumber === 'BETA-7701');
     assert(!hasBetaCow, 'قائمة أبقار مزرعة ألفا معزولة تماماً ولا تظهر أبقار مزرعة بيتا');
+
+    // Cross-farm device hijack prevention: Alpha owner cannot register a cow using Beta's deviceId
+    const hijackRes = await fetch(`${BASE_URL}/api/cows`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cookie': ownerCookie,
+        'Origin': BASE_URL
+      },
+      body: JSON.stringify({
+        tagNumber: 'ALPHA-HIJACK-1',
+        name: 'محاولة اختطاف طوق',
+        deviceId: betaCowJson.deviceId
+      })
+    });
+    assert(hijackRes.status === 409, 'منع اختطاف طوق مسجل لمزرعة أخرى عند إضافة بقرة (409 Conflict)');
 
     // Cross-farm calibrate baseline: Alpha Vet attempts to calibrate Beta cow -> 404
     const betaBaselineBefore = db.prepare('SELECT * FROM cow_baselines WHERE cow_id = ?').get('cow-beta-test');

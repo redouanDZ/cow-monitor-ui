@@ -73,7 +73,16 @@ export function createInseminationRouter(broadcast) {
         if (al) validAlertId = al.id;
       }
 
-      const insemIso = inseminatedAt ? new Date(inseminatedAt).toISOString() : new Date().toISOString();
+      let insemIso;
+      if (inseminatedAt) {
+        const parsed = new Date(inseminatedAt);
+        if (isNaN(parsed.getTime())) {
+          return res.status(400).json({ success: false, error: 'صيغة تاريخ التلقيح غير صالحة' });
+        }
+        insemIso = parsed.toISOString();
+      } else {
+        insemIso = new Date().toISOString();
+      }
 
       const insertRes = db.prepare(`
         INSERT INTO insemination_outcomes (

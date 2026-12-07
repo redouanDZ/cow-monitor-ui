@@ -14,7 +14,11 @@ const router = express.Router();
 
 function escapeCsvField(val) {
   if (val === null || val === undefined) return '';
-  const str = String(val);
+  let str = String(val);
+  // حماية ضد هجمات حقن معادلات CSV في Excel/Calc
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -27,6 +31,10 @@ export function createExportRouter() {
     try {
       const farmId = req.farmId || 'farm-default';
       const { format = 'json', from, to } = req.query;
+      const fmt = String(format).toLowerCase();
+      if (fmt !== 'json' && fmt !== 'csv') {
+        return res.status(400).json({ success: false, error: 'صيغة التصدير غير مدعومة (المتاح: json أو csv)' });
+      }
 
       // 1. Fetch cows
       const cows = db.prepare('SELECT * FROM cows WHERE farm_id = ?').all(farmId);

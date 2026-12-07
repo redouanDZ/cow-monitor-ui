@@ -70,6 +70,8 @@ export function processCowTelemetry({
   let estrusProb = cow.estrus_probability;
   let healthScore = cow.health_score || 95;
   let triggeredAlert = null;
+  let hasProductionFever = false;
+  let hasProductionEstrus = false;
 
   // Process all versioned rule sets (Production and Shadow Mode)
   for (const rule of activeRules) {
@@ -83,6 +85,7 @@ export function processCowTelemetry({
     // Rule A: Fever / Illness detection
     if (tempVal !== null && tempVal >= feverThresh) {
       if (!isShadow) {
+        hasProductionFever = true;
         newStatus = 'treatment';
         newStatusLabel = 'تحت العلاج (اشتباه حمى)';
         healthScore = Math.max(30, 100 - Math.round((tempVal - feverThresh) * 35));
@@ -102,6 +105,10 @@ export function processCowTelemetry({
           ruleVersion: ruleVer,
           isShadow
         });
+        const alertTitle = `${isShadow ? '[Shadow Mode] ' : ''}ارتفاع في درجة الحرارة (${tempVal}°C)`;
+        const alertDesc = `سجل طوق ${deviceId} (${networkMode}) تجاوز عتبة الحمى (${feverThresh}°C) بقواعد ${rule.name || ruleVer}.`;
+        const alertTip = isShadow ? 'تنبيه صامت للمقارنة والتقييم السريري من قبل الطبيب دون إظهاره للفلاح.' : 'عزل البقرة فوراً وفحصها من قبل الطبيب البيطري لتجنب انتشار العدوى.';
+        const nowIso = new Date().toISOString();
         const alertRes = db.prepare(`
           INSERT INTO alerts (cow_id, tag_number, cow_name, type, severity, title, description, action_tip, farm_id, rule_version, features_snapshot, is_shadow)
           VALUES (?, ?, ?, 'fever', 'critical', ?, ?, ?, ?, ?, ?, ?)
@@ -109,9 +116,9 @@ export function processCowTelemetry({
           cow.id,
           cow.tag_number,
           cow.name,
-          `${isShadow ? '[Shadow Mode] ' : ''}ارتفاع في درجة الحرارة (${tempVal}°C)`,
-          `سجل طوق ${deviceId} (${networkMode}) تجاوز عتبة الحمى (${feverThresh}°C) بقواعد ${rule.name || ruleVer}.`,
-          isShadow ? 'تنبيه صامت للمقارنة والتقييم السريري من قبل الطبيب دون إظهاره للفلاح.' : 'عزل البقرة فوراً وفحصها من قبل الطبيب البيطري لتجنب انتشار العدوى.',
+          alertTitle,
+          alertDesc,
+          alertTip,
           targetFarmId,
           ruleVer,
           featuresSnapshot,
@@ -121,12 +128,19 @@ export function processCowTelemetry({
         const createdAlertObj = {
           id: alertRes.lastInsertRowid,
           cowId: cow.id,
+          tagNumber: cow.tag_number,
+          cowName: cow.name,
           type: 'fever',
           severity: 'critical',
-          title: `${isShadow ? '[Shadow Mode] ' : ''}ارتفاع في درجة الحرارة (${tempVal}°C)`,
+          title: alertTitle,
+          desc: alertDesc,
+          actionTip: alertTip,
+          acknowledged: false,
+          time: nowIso.slice(0, 16).replace('T', ' '),
+          createdAt: nowIso,
           ruleVersion: ruleVer,
           isShadow,
-          featuresSnapshot
+          featuresSnapshot: JSON.parse(featuresSnapshot)
         };
 
         if (!isShadow) {
@@ -135,13 +149,17 @@ export function processCowTelemetry({
           broadcast({ event: 'NEW_SHADOW_ALERT', data: createdAlertObj }, targetFarmId);
         }
       }
-    } 
-    // Rule B: Estrus (Heat) Detection
-    else if (actVal !== null && rumVal !== null && actVal >= estrusActMin && rumVal <= estrusRumMax) {
+    }
+
+    // Rule B: Estrus (Heat) Detection (evaluated independently so simultaneous fever + estrus is never masked)
+    if (actVal !== null && rumVal !== null && actVal >= estrusActMin && rumVal <= estrusRumMax) {
       const calcProb = Math.min(98, Math.round((actVal / 240) * 90));
       if (!isShadow) {
-        newStatus = 'estrus';
-        newStatusLabel = 'فترة شبق (جاهزة للتلقيح)';
+        hasProductionEstrus = true;
+        if (!hasProductionFever) {
+          newStatus = 'estrus';
+          newStatusLabel = 'فترة شبق (جاهزة للتلقيح)';
+        }
         estrusProb = calcProb;
       }
 
@@ -161,6 +179,10 @@ export function processCowTelemetry({
           ruleVersion: ruleVer,
           isShadow
         });
+        const alertTitle = `${isShadow ? '[Shadow Mode] ' : ''}رصد ذروة شبق (احتمالية ${calcProb}%)`;
+        const alertDesc = `قفزة حركة (${actVal} >= ${estrusActMin}) وهبوط اجترار (${rumVal} <= ${estrusRumMax}) بقواعد ${rule.name || ruleVer}.`;
+        const alertTip = isShadow ? 'تنبيه تجريبي صامت لاختبار حساسية كشف الشياع دون إزعاج الفلاح.' : 'النافذة المثالية للتلقيح الاصطناعي هي خلال الساعات الـ 12 القادمة.';
+        const nowIso = new Date().toISOString();
         const alertRes = db.prepare(`
           INSERT INTO alerts (cow_id, tag_number, cow_name, type, severity, title, description, action_tip, farm_id, rule_version, features_snapshot, is_shadow)
           VALUES (?, ?, ?, 'estrus', 'warning', ?, ?, ?, ?, ?, ?, ?)
@@ -168,9 +190,9 @@ export function processCowTelemetry({
           cow.id,
           cow.tag_number,
           cow.name,
-          `${isShadow ? '[Shadow Mode] ' : ''}رصد ذروة شبق (احتمالية ${calcProb}%)`,
-          `قفزة حركة (${actVal} >= ${estrusActMin}) وهبوط اجترار (${rumVal} <= ${estrusRumMax}) بقواعد ${rule.name || ruleVer}.`,
-          isShadow ? 'تنبيه تجريبي صامت لاختبار حساسية كشف الشياع دون إزعاج الفلاح.' : 'النافذة المثالية للتلقيح الاصطناعي هي خلال الساعات الـ 12 القادمة.',
+          alertTitle,
+          alertDesc,
+          alertTip,
           targetFarmId,
           ruleVer,
           featuresSnapshot,
@@ -180,16 +202,23 @@ export function processCowTelemetry({
         const createdAlertObj = {
           id: alertRes.lastInsertRowid,
           cowId: cow.id,
+          tagNumber: cow.tag_number,
+          cowName: cow.name,
           type: 'estrus',
           severity: 'warning',
-          title: `${isShadow ? '[Shadow Mode] ' : ''}رصد ذروة شبق (احتمالية ${calcProb}%)`,
+          title: alertTitle,
+          desc: alertDesc,
+          actionTip: alertTip,
+          acknowledged: false,
+          time: nowIso.slice(0, 16).replace('T', ' '),
+          createdAt: nowIso,
           ruleVersion: ruleVer,
           isShadow,
-          featuresSnapshot
+          featuresSnapshot: JSON.parse(featuresSnapshot)
         };
 
         if (!isShadow) {
-          triggeredAlert = createdAlertObj;
+          if (!triggeredAlert) triggeredAlert = createdAlertObj;
         } else if (broadcast) {
           broadcast({ event: 'NEW_SHADOW_ALERT', data: createdAlertObj }, targetFarmId);
         }
@@ -209,6 +238,10 @@ export function processCowTelemetry({
           networkMode,
           ruleVersion: ruleVer
         });
+        const alertTitle = `انخفاض حرج في بطارية الطوق (${batVal}%)`;
+        const alertDesc = `طوق البقرة ${cow.name} (${deviceId}) أوشك على النفاد (${networkMode}).`;
+        const alertTip = 'يرجى استبدال أو إعادة شحن بطارية الطوق لضمان استمرار المراقبة.';
+        const nowIso = new Date().toISOString();
         const alertRes = db.prepare(`
           INSERT INTO alerts (cow_id, tag_number, cow_name, type, severity, title, description, action_tip, farm_id, rule_version, features_snapshot, is_shadow)
           VALUES (?, ?, ?, 'battery', 'warning', ?, ?, ?, ?, ?, ?, 0)
@@ -216,9 +249,9 @@ export function processCowTelemetry({
           cow.id,
           cow.tag_number,
           cow.name,
-          `انخفاض حرج في بطارية الطوق (${batVal}%)`,
-          `طوق البقرة ${cow.name} (${deviceId}) أوشك على النفاد (${networkMode}).`,
-          'يرجى استبدال أو إعادة شحن بطارية الطوق لضمان استمرار المراقبة.',
+          alertTitle,
+          alertDesc,
+          alertTip,
           targetFarmId,
           ruleVer,
           featuresSnapshot
@@ -228,16 +261,36 @@ export function processCowTelemetry({
           triggeredAlert = {
             id: alertRes.lastInsertRowid,
             cowId: cow.id,
+            tagNumber: cow.tag_number,
+            cowName: cow.name,
             type: 'battery',
             severity: 'warning',
-            title: `انخفاض حرج في بطارية الطوق (${batVal}%)`,
+            title: alertTitle,
+            desc: alertDesc,
+            actionTip: alertTip,
+            acknowledged: false,
+            time: nowIso.slice(0, 16).replace('T', ' '),
+            createdAt: nowIso,
             ruleVersion: ruleVer,
             isShadow: false,
-            featuresSnapshot
+            featuresSnapshot: JSON.parse(featuresSnapshot)
           };
         }
       }
     }
+  }
+
+  // استعادة الحالة الصحية تدريجياً عند زوال الحمى أو الشبق وعدم وجود حالة خاصة (مثل pregnant أو dry)
+  if (!hasProductionFever && cow.status === 'treatment') {
+    newStatus = hasProductionEstrus ? 'estrus' : 'lactating';
+    newStatusLabel = hasProductionEstrus ? 'فترة شبق (جاهزة للتلقيح)' : 'حلوب نشطة';
+    healthScore = Math.max(healthScore, 90);
+  } else if (!hasProductionEstrus && cow.status === 'estrus') {
+    newStatus = 'lactating';
+    newStatusLabel = 'حلوب نشطة';
+    estrusProb = Math.min(estrusProb || 10, 15);
+  } else if (!hasProductionFever && healthScore < 90) {
+    healthScore = Math.min(96, healthScore + 10);
   }
 
   // 5. Update Cow record strictly without fake fallbacks

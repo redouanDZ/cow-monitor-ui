@@ -50,6 +50,7 @@ export default function CowDetailModal({ cow, onClose }) {
     notes: ''
   });
   const [isSubmittingInsem, setIsSubmittingInsem] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   // Fetch cow details and history on cow change
   useEffect(() => {
@@ -107,19 +108,19 @@ export default function CowDetailModal({ cow, onClose }) {
   const handleAddNote = async (e) => {
     e.preventDefault();
     if (!noteText.trim()) return;
-    const newNote = {
-      id: Date.now(),
-      date: new Date().toLocaleDateString('ar-EG'),
-      author: 'طبيب بيطري / إدارة',
-      text: noteText
-    };
-    setNotes([newNote, ...notes]);
-    await api.addCowNote(cow.id, { author: 'طبيب بيطري / إدارة', text: noteText });
-    setNoteText('');
+    setActionError('');
+    const res = await api.addCowNote(cow.id, { text: noteText.trim() });
+    if (res && res.success) {
+      setNoteText('');
+      await refreshCowData();
+    } else {
+      setActionError(res?.error || 'تعذر حفظ الملاحظة الطبية');
+    }
   };
 
   const handleRecordManualEvent = async (e) => {
     e.preventDefault();
+    setActionError('');
     try {
       setIsSubmittingEvent(true);
       const res = await api.recordManualEvent({
@@ -134,9 +135,11 @@ export default function CowDetailModal({ cow, onClose }) {
         setEventFormData({ eventType: 'estrus', occurredAt: '', notes: '' });
         await refreshCowData();
         setActiveTab('clinical_history');
+      } else {
+        setActionError(res?.error || 'تعذر تسجيل الحدث السريري');
       }
     } catch (err) {
-      alert('تعذر تسجيل الحدث: ' + err.message);
+      setActionError('تعذر تسجيل الحدث: ' + err.message);
     } finally {
       setIsSubmittingEvent(false);
     }
@@ -144,6 +147,7 @@ export default function CowDetailModal({ cow, onClose }) {
 
   const handleRecordInsemination = async (e) => {
     e.preventDefault();
+    setActionError('');
     try {
       setIsSubmittingInsem(true);
       const res = await api.recordInsemination({
@@ -157,22 +161,27 @@ export default function CowDetailModal({ cow, onClose }) {
         setInsemFormData({ inseminatedAt: '', notes: '' });
         await refreshCowData();
         setActiveTab('clinical_history');
+      } else {
+        setActionError(res?.error || 'تعذر تسجيل عملية التلقيح');
       }
     } catch (err) {
-      alert('تعذر تسجيل التلقيح: ' + err.message);
+      setActionError('تعذر تسجيل التلقيح: ' + err.message);
     } finally {
       setIsSubmittingInsem(false);
     }
   };
 
   const handleConfirmPregnancy = async (insemId, confirmedStatus) => {
+    setActionError('');
     try {
       const res = await api.confirmPregnancy(insemId, confirmedStatus, confirmedStatus === 1 ? 'مؤكد بالسائل المخبري/السونار' : 'عدم ثبوت الحمل');
       if (res && res.success) {
         await refreshCowData();
+      } else {
+        setActionError(res?.error || 'تعذر تحديث حالة الحمل');
       }
     } catch (err) {
-      alert('تعذر تأكيد الحمل: ' + err.message);
+      setActionError('تعذر تأكيد الحمل: ' + err.message);
     }
   };
 
@@ -216,6 +225,21 @@ export default function CowDetailModal({ cow, onClose }) {
             <X size={20} />
           </button>
         </div>
+
+        {actionError && (
+          <div style={{
+            marginBottom: '14px',
+            padding: '10px 14px',
+            borderRadius: '8px',
+            background: 'var(--critical-light)',
+            border: '1px solid var(--critical-border)',
+            color: 'var(--critical-text)',
+            fontSize: '13px',
+            fontWeight: '700'
+          }}>
+            {actionError}
+          </div>
+        )}
 
         {/* Quick Ground Truth & Clinical Action Buttons */}
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px', background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-card)' }}>
@@ -429,23 +453,84 @@ export default function CowDetailModal({ cow, onClose }) {
                 معرف الطوق: <strong style={{ color: 'var(--text-main)' }}>{currentCow.deviceId}</strong> | آخر تحديث: {currentCow.lastCheck}
               </p>
             </div>
+
+            {Array.isArray(currentCow.history) && currentCow.history.length > 0 && (
+              <div className="glass-card" style={{ padding: '16px' }}>
+                <h4 style={{ fontSize: '15px', fontWeight: '800', marginBottom: '10px' }}>سجل القراءات الأخيرة (24 ساعة)</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px' }}>
+                  {currentCow.history.slice(-6).map((pt, idx) => (
+                    <div key={idx} className="stat-mini-box" style={{ fontSize: '12px' }}>
+                      <div style={{ fontWeight: '800', color: 'var(--text-main)' }}>{pt.time}</div>
+                      <div style={{ color: 'var(--primary)', marginTop: '2px' }}>{pt.temp}°C</div>
+                      <div style={{ color: 'var(--text-muted)' }}>اجترار: {pt.rumination ?? '—'}</div>
+                      <div style={{ color: 'var(--text-dim)' }}>نشاط: {pt.activity ?? '—'}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Tab 2: Health */}
+        {/* Tab 2: Health & AI Predictions */}
         {activeTab === 'health' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div className="glass-card" style={{ padding: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h4 style={{ fontSize: '15px', fontWeight: '800' }}>مؤشر الخصوبة وكشف الشبق</h4>
                 <span style={{ fontSize: '18px', fontWeight: '900', color: currentCow.estrusProbability > 60 ? 'var(--warning)' : 'var(--primary)' }}>
-                  {currentCow.estrusProbability}%
+                  {currentCow.aiPredictions?.estrus?.estrusProbability ?? currentCow.estrusProbability}%
                 </span>
               </div>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>
-                {currentCow.estrusProbability > 60 ? 'جاهزة للتلقيح (ذروة النشاط مع انخفاض الاجترار)' : 'مرحلة مستقرة خارج فترة الشياع النشط.'}
+                {currentCow.aiPredictions?.estrus?.inseminationWindow?.recommendedTiming ||
+                  (currentCow.estrusProbability > 60 ? 'جاهزة للتلقيح (ذروة النشاط مع انخفاض الاجترار)' : 'مرحلة مستقرة خارج فترة الشياع النشط.')}
               </p>
             </div>
+
+            {currentCow.aiPredictions?.healthRisk && (
+              <div className="glass-card" style={{ padding: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h4 style={{ fontSize: '15px', fontWeight: '800' }}>تقييم المخاطر الصحية (Mastitis / SARA)</h4>
+                  <span style={{ fontSize: '16px', fontWeight: '900', color: currentCow.aiPredictions.healthRisk.riskScore >= 40 ? 'var(--critical)' : 'var(--primary)' }}>
+                    {currentCow.aiPredictions.healthRisk.riskScore}/100 ({currentCow.aiPredictions.healthRisk.riskLevel})
+                  </span>
+                </div>
+                <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>
+                  {currentCow.aiPredictions.healthRisk.suspectedDisease} — {currentCow.aiPredictions.healthRisk.recommendedAction}
+                </p>
+              </div>
+            )}
+
+            {currentCow.aiPredictions?.lameness && (
+              <div className="glass-card" style={{ padding: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h4 style={{ fontSize: '15px', fontWeight: '800' }}>تقييم الحركة والحوافر (Lameness)</h4>
+                  <span style={{ fontSize: '15px', fontWeight: '800', color: currentCow.aiPredictions.lameness.isLame ? 'var(--warning)' : 'var(--primary)' }}>
+                    {currentCow.aiPredictions.lameness.severityLabel}
+                  </span>
+                </div>
+                <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>
+                  {currentCow.aiPredictions.lameness.actionAdvice}
+                </p>
+              </div>
+            )}
+
+            {currentCow.aiPredictions?.calving && (
+              <div className="glass-card" style={{ padding: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h4 style={{ fontSize: '15px', fontWeight: '800' }}>مؤشر التنبؤ بالولادة (Calving)</h4>
+                  <span style={{ fontSize: '14px', fontWeight: '800', color: currentCow.aiPredictions.calving.isCalvingImminent ? 'var(--critical)' : 'var(--text-muted)' }}>
+                    {currentCow.aiPredictions.calving.status}
+                  </span>
+                </div>
+                {currentCow.aiPredictions.calving.advice && (
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>
+                    {currentCow.aiPredictions.calving.advice}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
 

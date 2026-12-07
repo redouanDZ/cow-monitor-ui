@@ -18,6 +18,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <time.h>
 #include <Wire.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
@@ -57,15 +58,39 @@ RTC_DATA_ATTR int lastActivityIndex = 100;
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature tempSensors(&oneWire);
 
+// Format float identically to JavaScript Number.prototype.toString() (strips trailing zeros)
+String formatFloatForHmac(float val) {
+  char buf[16];
+  dtostrf(val, 1, 2, buf);
+  String s(buf);
+  s.trim();
+  while (s.indexOf('.') != -1 && s.endsWith("0")) {
+    s.remove(s.length() - 1);
+  }
+  if (s.endsWith(".")) {
+    s.remove(s.length() - 1);
+  }
+  return s;
+}
+
+String getUtcIsoTimestamp() {
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  struct tm timeinfo;
+  if (!getLocalTime(&timeinfo, 5000)) {
+    return "";
+  }
+  char timeBuffer[32];
+  strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%dT%H:%M:%S.000Z", &timeinfo);
+  return String(timeBuffer);
+}
+
 // ==========================================
 // 3. CRYPTOGRAPHIC HMAC-SHA256 SIGNATURE
 // ==========================================
 // Canonical HMAC-SHA256 signature calculated over all 7 telemetry fields:
 // deviceId:timestamp:temperature:activityIndex:ruminationMinutes:battery:rssi
-String computeHMAC(const String& deviceId, const String& timestamp, float temp, int activity, int rumination, int battery, int rssi) {
-  char tempStr[16];
-  dtostrf(temp, 1, 2, tempStr);
-  String payload = deviceId + ":" + timestamp + ":" + String(tempStr) + ":" + String(activity) + ":" + String(rumination) + ":" + String(battery) + ":" + String(rssi);
+String computeHMAC(const String& deviceId, const String& timestamp, const String& tempStr, int activity, int rumination, int battery, int rssi) {
+  String payload = deviceId + ":" + timestamp + ":" + tempStr + ":" + String(activity) + ":" + String(rumination) + ":" + String(battery) + ":" + String(rssi);
 
   byte hmacResult[32];
   mbedtls_md_context_t ctx;
@@ -210,7 +235,7 @@ float readBodyTemperature() {
 // ==========================================
 // 7. ULTRA-FAST WI-FI CONNECT & HTTP TRANSMISSION
 // ==========================================
-bool sendTelemetryPayload(float temp, int activity, int rumination, int battery, int rssi) {
+bool sendTelemetryPayload(float temp, int activity, int rumination, int battery) {
   unsigned long startConnect = millis();
   
   // Fast connect using cached BSSID and Channel if available
@@ -240,11 +265,17 @@ bool sendTelemetryPayload(float temp, int activity, int rumination, int battery,
     Serial.printf("⚡ [WiFi] BSSID & Channel cached! Connected in %lums\n", millis() - startConnect);
   }
 
-  // Build JSON payload
-  char timeBuffer[32];
-  snprintf(timeBuffer, sizeof(timeBuffer), "2026-10-28T12:00:00.000Z"); // In production, sync once via SNTP
+  // Read live Wi-Fi RSSI after association and sync UTC time via SNTP
+  int rssi = WiFi.RSSI();
+  String timestampStr = getUtcIsoTimestamp();
+  if (timestampStr.length() == 0) {
+    Serial.println("❌ [NTP] Failed to sync UTC time for anti-replay timestamp");
+    WiFi.disconnect(true);
+    return false;
+  }
 
-  String hmacSig = computeHMAC(DEVICE_ID, timeBuffer, temp, activity, rumination, battery, rssi);
+  String tempStr = formatFloatForHmac(temp);
+  String hmacSig = computeHMAC(DEVICE_ID, timestampStr, tempStr, activity, rumination, battery, rssi);
 
   HTTPClient http;
   http.begin(SERVER_ENDPOINT);
@@ -253,8 +284,8 @@ bool sendTelemetryPayload(float temp, int activity, int rumination, int battery,
 
   String jsonBody = "{";
   jsonBody += "\"deviceId\":\"" + String(DEVICE_ID) + "\",";
-  jsonBody += "\"timestamp\":\"" + String(timeBuffer) + "\",";
-  jsonBody += "\"temperature\":" + String(temp, 2) + ",";
+  jsonBody += "\"timestamp\":\"" + timestampStr + "\",";
+  jsonBody += "\"temperature\":" + tempStr + ",";
   jsonBody += "\"activityIndex\":" + String(activity) + ",";
   jsonBody += "\"ruminationMinutes\":" + String(rumination) + ",";
   jsonBody += "\"battery\":" + String(battery) + ",";
@@ -299,13 +330,12 @@ void setup() {
   float bodyTemp = readBodyTemperature();
   int activity = sampleActivityAndChewing(cumulativeRuminationMinutes);
   int batteryPct = readBatteryLevel();
-  int rssi = -60; // Estimated baseline, updated after Wi-Fi association
 
   Serial.printf("📊 [Sensors] Temp: %.2f°C | Activity: %d | Rumination: %d min | Battery: %d%%\n",
                 bodyTemp, activity, cumulativeRuminationMinutes, batteryPct);
 
   // 2. Transmit Data to CowMonitor Gateway / Backend
-  bool sent = sendTelemetryPayload(bodyTemp, activity, cumulativeRuminationMinutes, batteryPct, rssi);
+  bool sent = sendTelemetryPayload(bodyTemp, activity, cumulativeRuminationMinutes, batteryPct);
 
   // 3. Power Down Sensor Rail to eliminate parasitic current
   digitalWrite(SENSOR_POWER_PIN, HIGH);

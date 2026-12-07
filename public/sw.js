@@ -15,8 +15,8 @@ const PRECACHE_ASSETS = [
   '/fonts/font-0-SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS4J0.woff2',
   '/fonts/font-1-SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS4J0.woff2',
   '/fonts/font-2-SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS.woff2',
-  '/fonts/font-3-QIdda35q39n85-H4X4wGN45koP4.woff2',
-  '/fonts/font-4-QIdda35q39n85-H4X4wGN45koP4.woff2'
+  '/fonts/font-3-QGYvz_MVcBeNP4NJuktqQ4E.woff2',
+  '/fonts/font-4-QGYvz_MVcBeNP4NJtEtq.woff2'
 ];
 
 // 1. Install & Precache
@@ -50,8 +50,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Bypass API and WebSocket
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws')) {
+  // Only cache same-origin GET requests; bypass API and WebSocket
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws')) {
     return;
   }
 
