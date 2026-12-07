@@ -117,8 +117,8 @@ it('3. processCowTelemetry يولد تنبيه حمى فوري عند تجاوز
   assert.ok(broadcasts.some(b => b.payload.event === 'NEW_ALERT'), 'يجب بث تنبيه NEW_ALERT عبر WebSocket');
 });
 
-// 4. اختبار محرك القواعد المشترك: توليد تنبيه الشبق
-it('4. processCowTelemetry يولد تنبيه شبق عند طفرة الحركة وهبوط الاجترار', () => {
+// 4. اختبار محرك القواعد المشترك: توليد تنبيه الشبق بالحركة والحرارة فقط (بدون اجترار)
+it('4. processCowTelemetry يولد تنبيه شبق عند طفرة الحركة حتى بدون قياس اجترار', () => {
   const broadcasts = [];
   const mockBroadcast = (payload, targetFarmId) => broadcasts.push({ payload, targetFarmId });
 
@@ -129,7 +129,7 @@ it('4. processCowTelemetry يولد تنبيه شبق عند طفرة الحرك
     deviceId: 'ESP32-ESTRUS-COLLAR',
     tempVal: 38.7,
     actVal: 240, // حركة مرتفعة >= 210
-    rumVal: 310, // هبوط اجترار <= 360
+    rumVal: null, // بدون اجترار
     batVal: 90,
     rssiVal: -60,
     _recordedAt: new Date().toISOString(),

@@ -111,8 +111,8 @@ String getGatewayUtcTimestamp() {
   return String(timeBuffer);
 }
 
-String computeGatewayHMAC(const String& deviceId, const String& timestamp, const String& tempStr, int activity, int rumination, int battery, int rssi) {
-  String payload = deviceId + ":" + timestamp + ":" + tempStr + ":" + String(activity) + ":" + String(rumination) + ":" + String(battery) + ":" + String(rssi);
+String computeGatewayHMAC(const String& deviceId, const String& timestamp, const String& tempStr, int activity, int battery, int rssi) {
+  String payload = deviceId + ":" + timestamp + ":" + tempStr + ":" + String(activity) + ":" + String(battery) + ":" + String(rssi);
 
   byte hmacResult[32];
   mbedtls_md_context_t ctx;
@@ -151,9 +151,9 @@ void forwardToBackend(const CowLoRaPacket& packet, int packetRssi, float snr) {
     return;
   }
 
-  String signature = computeGatewayHMAC(devIdBuffer, timestampStr, tempStr, packet.activityIndex, packet.ruminationMins, packet.batteryPercent, packetRssi);
+  String signature = computeGatewayHMAC(devIdBuffer, timestampStr, tempStr, packet.activityIndex, packet.batteryPercent, packetRssi);
 
-  // Build JSON for server ingest
+  // Build JSON for server ingest (Temperature + Activity only)
   HTTPClient http;
   http.begin(SERVER_ENDPOINT);
   http.addHeader("Content-Type", "application/json");
@@ -164,7 +164,6 @@ void forwardToBackend(const CowLoRaPacket& packet, int packetRssi, float snr) {
   jsonBody += "\"timestamp\":\"" + timestampStr + "\",";
   jsonBody += "\"temperature\":" + tempStr + ",";
   jsonBody += "\"activityIndex\":" + String(packet.activityIndex) + ",";
-  jsonBody += "\"ruminationMinutes\":" + String(packet.ruminationMins) + ",";
   jsonBody += "\"battery\":" + String(packet.batteryPercent) + ",";
   jsonBody += "\"rssi\":" + String(packetRssi) + ",";
   jsonBody += "\"snr\":" + String(snr, 1) + ",";

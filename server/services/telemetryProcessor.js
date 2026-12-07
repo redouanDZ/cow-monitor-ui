@@ -79,7 +79,6 @@ export function processCowTelemetry({
     const ruleVer = rule.version || (isShadow ? 'v3.0-shadow-experimental' : 'v2.4-production');
     const feverThresh = rule.fever_threshold || settings.fever_threshold || 39.3;
     const estrusActMin = rule.estrus_activity_min || 210;
-    const estrusRumMax = rule.estrus_rumination_max || 360;
     const batThresh = rule.battery_warning_threshold || 15;
 
     // Rule A: Fever / Illness detection
@@ -99,7 +98,6 @@ export function processCowTelemetry({
         const featuresSnapshot = JSON.stringify({
           temperature: tempVal,
           threshold: feverThresh,
-          rumination: rumVal,
           activity: actVal,
           networkMode,
           ruleVersion: ruleVer,
@@ -151,8 +149,8 @@ export function processCowTelemetry({
       }
     }
 
-    // Rule B: Estrus (Heat) Detection (evaluated independently so simultaneous fever + estrus is never masked)
-    if (actVal !== null && rumVal !== null && actVal >= estrusActMin && rumVal <= estrusRumMax) {
+    // Rule B: Estrus (Heat) Detection (based purely on Activity + Temperature, without requiring rumination)
+    if (actVal !== null && actVal >= estrusActMin) {
       const calcProb = Math.min(98, Math.round((actVal / 240) * 90));
       if (!isShadow) {
         hasProductionEstrus = true;
@@ -171,8 +169,6 @@ export function processCowTelemetry({
         const featuresSnapshot = JSON.stringify({
           activityIndex: actVal,
           activityThreshold: estrusActMin,
-          ruminationMinutes: rumVal,
-          ruminationMaxThreshold: estrusRumMax,
           estrusProbability: calcProb,
           temperature: tempVal,
           networkMode,
@@ -180,7 +176,7 @@ export function processCowTelemetry({
           isShadow
         });
         const alertTitle = `${isShadow ? '[Shadow Mode] ' : ''}رصد ذروة شبق (احتمالية ${calcProb}%)`;
-        const alertDesc = `قفزة حركة (${actVal} >= ${estrusActMin}) وهبوط اجترار (${rumVal} <= ${estrusRumMax}) بقواعد ${rule.name || ruleVer}.`;
+        const alertDesc = `قفزة واضحة في مؤشر الحركة (${actVal} >= ${estrusActMin}) بقواعد ${rule.name || ruleVer}.`;
         const alertTip = isShadow ? 'تنبيه تجريبي صامت لاختبار حساسية كشف الشياع دون إزعاج الفلاح.' : 'النافذة المثالية للتلقيح الاصطناعي هي خلال الساعات الـ 12 القادمة.';
         const nowIso = new Date().toISOString();
         const alertRes = db.prepare(`

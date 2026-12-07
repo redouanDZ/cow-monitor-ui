@@ -20,7 +20,7 @@ const DIAGNOSIS_OPTIONS = [
   { value: 'estrus', label: 'شياع / شبق حقيقي (True Estrus)' },
   { value: 'lameness', label: 'عرج أو إصابة حوافر (Lameness / Hoof)' },
   { value: 'calving', label: 'مخاض أو اقتراب ولادة (Calving)' },
-  { value: 'digestive', label: 'اضطراب هضمي / هبوط اجترار (Digestive)' },
+  { value: 'digestive', label: 'اضطراب هضمي / خمول حركي (Digestive / Lethargy)' },
   { value: 'other', label: 'تشخيص سريري آخر (Other Clinical)' }
 ];
 
@@ -102,11 +102,8 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
     if (features.temperature !== undefined) {
       parts.push(`حرارة: ${features.temperature}°C${features.threshold ? ` (عتبة: ${features.threshold}°C)` : ''}`);
     }
-    if (features.rumination !== undefined || features.ruminationMinutes !== undefined) {
-      parts.push(`اجترار: ${features.rumination ?? features.ruminationMinutes} د/ي`);
-    }
     if (features.activity !== undefined || features.activityIndex !== undefined) {
-      parts.push(`نشاط: ${features.activity ?? features.activityIndex}`);
+      parts.push(`حركة: ${features.activity ?? features.activityIndex}`);
     }
     if (features.battery !== undefined) {
       parts.push(`بطارية: ${features.battery}%`);

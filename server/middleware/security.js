@@ -226,16 +226,27 @@ export function validateTelemetrySecurity(req, res, next) {
     });
   }
 
-  // الترتيب المعياري الثابت والموثق لكافة حقول القياس:
-  // deviceId:timestamp:temperature:activityIndex:ruminationMinutes:battery:rssi[:seq[:boot_id]]
+  // الترتيب المعياري الموثق لكافة حقول القياس:
+  // يدعم الصيغة الحديثة (حرارة + حركة فقط): deviceId:timestamp:temperature:activityIndex:battery:rssi[:seq[:boot_id]]
+  // ويدعم الصيغة السابقة للتوافق الخلفي عند وجود ruminationMinutes
   const candidateStrings = [];
+  const hasRumination = ruminationMinutes !== undefined && ruminationMinutes !== null;
   if (seq !== undefined && seq !== null) {
-    if (effectiveBootId) {
-      candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}:${seq}:${effectiveBootId}`);
+    if (hasRumination) {
+      if (effectiveBootId) {
+        candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}:${seq}:${effectiveBootId}`);
+      }
+      candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}:${seq}`);
     }
-    candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}:${seq}`);
+    if (effectiveBootId) {
+      candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${battery}:${rssi}:${seq}:${effectiveBootId}`);
+    }
+    candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${battery}:${rssi}:${seq}`);
   } else {
-    candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}`);
+    if (hasRumination) {
+      candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}`);
+    }
+    candidateStrings.push(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${battery}:${rssi}`);
   }
 
   // اختيار المفاتيح المسموحة:

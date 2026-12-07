@@ -488,6 +488,12 @@ export function initDatabase() {
     console.warn('farm_settings migration note:', err.message);
   }
 
+  // Safe migration for farm_settings: activity_min_threshold
+  try {
+    db.prepare('ALTER TABLE farm_settings ADD COLUMN activity_min_threshold INTEGER DEFAULT 60').run();
+  } catch {
+    // Column already exists
+  }
   // Ensure unique index for farm_settings per farm
   try {
     db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_farm_settings_farm_id ON farm_settings(farm_id)').run();
@@ -856,7 +862,7 @@ function seedInitialData() {
       'fever',
       'critical',
       'ارتفاع حرج في درجة الحرارة (40.2°C)',
-      'سجل طوق ESP32-CM-7C33 تجاوز عتبة الحمى مع انخفاض حاد في الاجترار.',
+      'سجل طوق ESP32-CM-7C33 تجاوز عتبة الحمى مع هبوط حاد في مؤشر الحركة.',
       'افصل البقرة فوراً في حظيرة العزل، وقم باستدعاء الطبيب البيطري.',
       0
     );
@@ -868,7 +874,7 @@ function seedInitialData() {
       'estrus',
       'warning',
       'رصد ذروة شبق قوية (احتمالية 94%)',
-      'سجل الحساس قفزة هائلة في النشاط الحركي وانخفاضاً في وقت الاجترار.',
+      'سجل الحساس قفزة هائلة في مؤشر الحركة وارتفاعاً طفيفاً في الحرارة.',
       'النافذة المثالية للتلقيح الاصطناعي هي خلال الـ 10 ساعات القادمة.',
       0
     );

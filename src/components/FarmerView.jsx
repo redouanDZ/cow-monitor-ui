@@ -240,7 +240,7 @@ export default function FarmerView({ cows, alerts = [], onSelectCow }) {
                 🟢 باقي القطيع سليم وبصحة ممتازة ({healthyCount} بقرة)
               </h3>
               <p style={{ fontSize: '15px', color: '#047857', fontWeight: '600', marginTop: '4px' }}>
-                جميع الأبقار ترعى وتجتر بمعدل طبيعي ممتاز، ولا توجد أي بلاغات طارئة أخرى.
+                جميع الأبقار تتحرك وبدرجة حرارة طبيعية ممتازة، ولا توجد أي بلاغات طارئة أخرى.
               </p>
             </div>
           </div>

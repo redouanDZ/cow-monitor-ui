@@ -430,8 +430,8 @@ export default function CowDetailModal({ cow, onClose }) {
 
               <div className="cow-metric-box">
                 <Activity size={20} color="var(--cyan)" className="cow-metric-icon" />
-                <div className="cow-metric-label">معدل الاجترار</div>
-                <div className="cow-metric-val">{currentCow.rumination} د/ي</div>
+                <div className="cow-metric-label">مؤشر الحركة</div>
+                <div className="cow-metric-val">{currentCow.activityIndex ?? '—'}</div>
               </div>
 
               <div className="cow-metric-box">
@@ -462,8 +462,7 @@ export default function CowDetailModal({ cow, onClose }) {
                     <div key={idx} className="stat-mini-box" style={{ fontSize: '12px' }}>
                       <div style={{ fontWeight: '800', color: 'var(--text-main)' }}>{pt.time}</div>
                       <div style={{ color: 'var(--primary)', marginTop: '2px' }}>{pt.temp}°C</div>
-                      <div style={{ color: 'var(--text-muted)' }}>اجترار: {pt.rumination ?? '—'}</div>
-                      <div style={{ color: 'var(--text-dim)' }}>نشاط: {pt.activity ?? '—'}</div>
+                      <div style={{ color: 'var(--text-muted)' }}>حركة: {pt.activity ?? '—'}</div>
                     </div>
                   ))}
                 </div>
@@ -484,7 +483,7 @@ export default function CowDetailModal({ cow, onClose }) {
               </div>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>
                 {currentCow.aiPredictions?.estrus?.inseminationWindow?.recommendedTiming ||
-                  (currentCow.estrusProbability > 60 ? 'جاهزة للتلقيح (ذروة النشاط مع انخفاض الاجترار)' : 'مرحلة مستقرة خارج فترة الشياع النشط.')}
+                  (currentCow.estrusProbability > 60 ? 'جاهزة للتلقيح (ذروة الحركة والنشاط مع ارتفاع طفيف بالحرارة)' : 'مرحلة مستقرة خارج فترة الشياع النشط.')}
               </p>
             </div>
 

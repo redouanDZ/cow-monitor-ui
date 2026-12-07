@@ -30,7 +30,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
   const farmName = formDraft.farmName ?? farmStats?.farmName ?? '';
   const location = formDraft.location ?? farmStats?.location ?? '';
   const feverThreshold = formDraft.feverThreshold ?? farmStats?.feverThreshold ?? 39.3;
-  const ruminationThreshold = formDraft.ruminationThreshold ?? farmStats?.ruminationMinThreshold ?? 320;
+  const activityThreshold = formDraft.activityThreshold ?? farmStats?.activityMinThreshold ?? 60;
   const [saved, setSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -114,15 +114,15 @@ export default function SettingsView({ farmStats, onRefresh }) {
     setErrorMsg('');
 
     const parsedFever = parseFloat(feverThreshold);
-    const parsedRumination = parseInt(ruminationThreshold, 10);
+    const parsedActivity = parseInt(activityThreshold, 10);
 
     if (isNaN(parsedFever) || parsedFever < 38.0 || parsedFever > 42.0) {
       setErrorMsg('عتبة إنذار الحمى يجب أن تكون قيمة صحيحة بين 38.0°C و 42.0°C');
       return;
     }
 
-    if (isNaN(parsedRumination) || parsedRumination < 100 || parsedRumination > 600) {
-      setErrorMsg('عتبة هبوط الاجترار يجب أن تكون قيمة صحيحة بين 100 و 600 دقيقة/يوم');
+    if (isNaN(parsedActivity) || parsedActivity < 20 || parsedActivity > 250) {
+      setErrorMsg('عتبة انخفاض الحركة يجب أن تكون قيمة صحيحة بين 20 و 250');
       return;
     }
 
@@ -137,7 +137,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
         farmName: farmName.trim(),
         location: location.trim(),
         feverThreshold: parsedFever,
-        ruminationMinThreshold: parsedRumination
+        activityMinThreshold: parsedActivity
       });
 
       if (res && res.success) {
@@ -351,23 +351,23 @@ export default function SettingsView({ farmStats, onRefresh }) {
 
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                  <label htmlFor="settings-rumination-range" style={{ fontSize: '14px', fontWeight: '700' }}>
-                    عتبة هبوط الاجترار اليومي (اضطرابات هضمية)
+                  <label htmlFor="settings-activity-range" style={{ fontSize: '14px', fontWeight: '700' }}>
+                    عتبة انخفاض الحركة اليومي (الخمول الحركي)
                   </label>
-                  <span style={{ fontWeight: 'bold', color: 'var(--warning)' }}>{ruminationThreshold} دقيقة/يوم</span>
+                  <span style={{ fontWeight: 'bold', color: 'var(--warning)' }}>{activityThreshold} نقطة</span>
                 </div>
                 <input 
-                  id="settings-rumination-range"
+                  id="settings-activity-range"
                   type="range" 
-                  min="200" 
-                  max="450" 
-                  step="10" 
-                  value={ruminationThreshold}
-                  onChange={(e) => setFormDraft(prev => ({ ...prev, ruminationThreshold: e.target.value }))}
+                  min="20" 
+                  max="200" 
+                  step="5" 
+                  value={activityThreshold}
+                  onChange={(e) => setFormDraft(prev => ({ ...prev, activityThreshold: e.target.value }))}
                   disabled={!canEditSettings}
                   style={{ width: '100%', cursor: canEditSettings ? 'pointer' : 'not-allowed' }}
                 />
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>الاجترار الصحي للأبقار الحلوبة: 450 - 550 دقيقة في اليوم.</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>مؤشر الحركة الطبيعي للأبقار: 80 إلى 140 نقطة؛ الهبوط دون 60 يشير لخمول أو عرج.</span>
               </div>
             </div>
           </div>

@@ -18,23 +18,23 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
   const avgTemp = cows.length > 0
     ? (cows.reduce((sum, c) => sum + (Number(c.temperature) || 38.5), 0) / cows.length).toFixed(1)
     : '—';
-  const avgRum = stats.avgRumination ?? (cows.length > 0
-    ? Math.round(cows.reduce((sum, c) => sum + (Number(c.rumination) || 0), 0) / cows.length)
+  const avgAct = stats.avgActivity ?? (cows.length > 0
+    ? Math.round(cows.reduce((sum, c) => sum + (Number(c.activityIndex) || 0), 0) / cows.length)
     : 0);
   const thiVal = stats.thiIndex ?? 71.4;
 
-  // توليد نقاط المنحنى ديناميكياً من قياسات القطيع الحالية
+  // توليد نقاط المنحنى ديناميكياً من قياسات القطيع الحالية (الحركة والحرارة)
   const sampleCows = cows.slice(0, 6);
-  const rumPoints = sampleCows.length > 1
+  const actPoints = sampleCows.length > 1
     ? sampleCows.map((c, idx) => {
         const x = Math.round((idx / (sampleCows.length - 1)) * 500);
-        const rum = Number(c.rumination) || 450;
-        const y = Math.max(25, Math.min(155, Math.round(160 - ((rum - 150) / 450) * 125)));
+        const act = Number(c.activityIndex) || 100;
+        const y = Math.max(25, Math.min(155, Math.round(160 - ((act - 30) / 230) * 125)));
         return { x, y };
       })
     : [{ x: 0, y: 110 }, { x: 250, y: 80 }, { x: 500, y: 85 }];
-  const rumPath = rumPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-  const rumArea = `${rumPath} L 500 170 L 0 170 Z`;
+  const actPath = actPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+  const actArea = `${actPath} L 500 170 L 0 170 Z`;
 
   const tempPoints = sampleCows.length > 1
     ? sampleCows.map((c, idx) => {
@@ -136,7 +136,7 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
         <div className="glass-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
             <div>
-              <h3 style={{ fontSize: '17px', fontWeight: '700' }}>مؤشرات القطيع الحيوية (درجة الحرارة وساعات الاجترار)</h3>
+              <h3 style={{ fontSize: '17px', fontWeight: '700' }}>مؤشرات القطيع الحيوية (درجة الحرارة ومؤشر الحركة)</h3>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>متوسط القياسات الحية المستلمة من أطواق ESP32 على مدار اليوم</p>
             </div>
             <span className="badge" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
@@ -163,16 +163,16 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
               <line x1="0" y1="80" x2="500" y2="80" stroke="rgba(255,255,255,0.06)" strokeDasharray="4" />
               <line x1="0" y1="130" x2="500" y2="130" stroke="rgba(255,255,255,0.06)" strokeDasharray="4" />
 
-              {/* Area 1: Rumination */}
-              <path d={rumArea} fill="url(#greenGrad)" />
-              <path d={rumPath} fill="none" stroke="#10b981" strokeWidth="3" />
+              {/* Area 1: Activity / Movement */}
+              <path d={actArea} fill="url(#greenGrad)" />
+              <path d={actPath} fill="none" stroke="#10b981" strokeWidth="3" />
 
               {/* Area 2: Temperature Baseline */}
               <path d={tempArea} fill="url(#cyanGrad)" />
               <path d={tempPath} fill="none" stroke="#06b6d4" strokeWidth="2.5" strokeDasharray="2" />
 
               {/* Data points */}
-              {rumPoints.map((p, idx) => (
+              {actPoints.map((p, idx) => (
                 <circle key={idx} cx={p.x} cy={p.y} r="4.5" fill="#10b981" stroke="#0e1a14" strokeWidth="2" />
               ))}
             </svg>
@@ -189,7 +189,7 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
           <div style={{ display: 'flex', gap: '24px', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-card)', fontSize: '13px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ width: '12px', height: '12px', background: '#10b981', borderRadius: '3px' }}></span>
-              <span>متوسط دقائق الاجترار ({avgRum} دقيقة/يوم)</span>
+              <span>متوسط مؤشر الحركة ({avgAct} نقطة)</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ width: '12px', height: '12px', background: '#06b6d4', borderRadius: '3px' }}></span>

@@ -207,14 +207,14 @@ export function createAIRouter(_broadcast) {
           name: 'AM-PM Estrus Insemination Predictor',
           version: 'v2.4-logistic-zscore',
           leadTime: 'نافذة من 8 إلى 16 ساعة قبل ذروة الإباضة',
-          targetFeature: 'Activity Spike (Z > 2.0) + Rumination Suppression (Z < -1.2)'
+          targetFeature: 'Activity Spike (Z > 2.0) + Thermal Elevation (+0.3°C)'
         },
         {
           key: 'mastitis',
           name: 'Pre-Clinical Subclinical Mastitis Early Warning',
           version: 'v2.1-composite-hdi',
           leadTime: 'إنذار مبكر قبل 24 إلى 48 ساعة من الأعراض الظاهرة',
-          targetFeature: 'Rumination Drop (Z < -2.5) + Thermal Elevation (+0.4°C)'
+          targetFeature: 'Activity Drop (Z < -1.5) + Thermal Elevation (+0.4°C)'
         },
         {
           key: 'calving',

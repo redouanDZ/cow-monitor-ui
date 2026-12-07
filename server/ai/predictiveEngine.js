@@ -59,22 +59,20 @@ export function getCowBaseline(cowId, cowFallback = {}) {
  */
 export function analyzeEstrus(cow, customBaseline = null) {
   const currentActivity = cow.activity_index ?? cow.activityIndex ?? 100;
-  const currentRumination = cow.rumination ?? 450;
   const currentTemp = cow.temperature ?? 38.5;
 
   const baseline = customBaseline || getCowBaseline(cow.id, cow);
 
   const zActivity = calculateZScore(currentActivity, baseline.meanActivity, baseline.stdActivity);
-  const zRumination = calculateZScore(currentRumination, baseline.meanRumination, baseline.stdRumination);
   const zTemp = calculateZScore(currentTemp, baseline.meanTemp, baseline.stdTemp);
 
-  // Logistic Regression Probability Model:
-  // P(Estrus) = 1 / (1 + exp(-(1.35 * zAct - 1.15 * zRum + 0.45 * zTemp - 3.2)))
-  const logit = 1.35 * zActivity - 1.15 * zRumination + 0.45 * zTemp - 3.2;
+  // Logistic Regression Probability Model (Activity + Temperature):
+  // P(Estrus) = 1 / (1 + exp(-(1.65 * zAct + 0.65 * zTemp - 3.2)))
+  const logit = 1.65 * zActivity + 0.65 * zTemp - 3.2;
   const rawProb = 1.0 / (1.0 + Math.exp(-logit));
   const estrusProbability = Math.min(99, Math.max(3, Math.round(rawProb * 100)));
 
-  const isHeatConfirmed = zActivity >= 2.0 && (zRumination <= -1.2 || zTemp >= 1.0);
+  const isHeatConfirmed = zActivity >= 2.0 && (zTemp >= 0.8 || zActivity >= 3.0);
 
   // AM-PM Insemination Window Calculation
   // Biological norm: Peak sustained spike typically detected ~8 hours from behavioral onset
@@ -118,12 +116,10 @@ export function analyzeEstrus(cow, customBaseline = null) {
     timingUrgency,
     zScores: {
       activity: zActivity,
-      rumination: zRumination,
       temperature: zTemp
     },
     deviations: {
-      activitySpikeRatio: Number((currentActivity / baseline.meanActivity).toFixed(2)),
-      ruminationDropMins: Math.round(baseline.meanRumination - currentRumination)
+      activitySpikeRatio: Number((currentActivity / baseline.meanActivity).toFixed(2))
     },
     inseminationWindow: {
       hoursRemaining: remainingHoursInWindow,
@@ -137,17 +133,15 @@ export function analyzeEstrus(cow, customBaseline = null) {
 
 /**
  * 3. خوارزمية التنبؤ المبكر بالتهاب الضرع والأمراض الأيضية (Pre-Clinical Mastitis & Sickness)
- * ترصد المرض قبل ظهور الأعراض السريرية بـ 24-48 ساعة عبر هبوط الاجترار وتغير الحرارة الكامنة
+ * ترصد المرض قبل ظهور الأعراض السريرية بـ 24-48 ساعة عبر هبوط الحركة وتغير الحرارة الكامنة
  */
 export function predictHealthRisks(cow, customBaseline = null) {
   const temp = cow.temperature ?? 38.5;
-  const rumination = cow.rumination ?? 450;
   const activity = cow.activity_index ?? cow.activityIndex ?? 100;
 
   const baseline = customBaseline || getCowBaseline(cow.id, cow);
 
   const zTemp = calculateZScore(temp, baseline.meanTemp, baseline.stdTemp);
-  const zRum = calculateZScore(rumination, baseline.meanRumination, baseline.stdRumination);
   const zAct = calculateZScore(activity, baseline.meanActivity, baseline.stdActivity);
 
   const indicators = [];
@@ -156,28 +150,22 @@ export function predictHealthRisks(cow, customBaseline = null) {
   let recommendedAction = 'متابعة الرعاية والتغذية الروتينية.';
   let leadTime = 'متابعة دورية';
 
-  // 1. Rumination Deficit (Sharpest biomarker of metabolic or inflammatory onset)
-  if (zRum <= -3.0) {
-    riskScore += 50;
-    indicators.push(`هبوط حاد في زمن الاجترار (${rumination} د - انحراف Z: ${zRum}σ)`);
-  } else if (zRum <= -1.8) {
-    riskScore += 28;
-    indicators.push(`تراجع ملحوظ في نشاط الاجترار (${rumination} د بدلاً من ${baseline.meanRumination} د)`);
+  // 1. Movement Depletion & Lethargy
+  if (zAct <= -2.5) {
+    riskScore += 45;
+    indicators.push(`خمول حركي حاد وتوقف عن النشاط (${activity} - انحراف Z: ${zAct}σ)`);
+  } else if (zAct <= -1.5) {
+    riskScore += 24;
+    indicators.push(`تراجع ملحوظ في مؤشر الحركة (${activity} بدلاً من ${baseline.meanActivity})`);
   }
 
   // 2. Sub-Febrile or Acute Pyrexia (Hyperthermia)
   if (zTemp >= 3.5 || temp >= 40.0) {
-    riskScore += 45;
+    riskScore += 48;
     indicators.push(`حمى حرجة شديدة (${temp}°C - انحراف Z: ${zTemp}σ)`);
   } else if (zTemp >= 1.6 || temp >= 39.3) {
-    riskScore += 24;
+    riskScore += 28;
     indicators.push(`ارتفاع حراري مبكر ينبئ ببداية عدوى بكتيرية (${temp}°C)`);
-  }
-
-  // 3. Movement Depletion & Lethargy
-  if (zAct <= -2.0) {
-    riskScore += 20;
-    indicators.push(`خمول حركي واضح وركود غير معتاد (Z: ${zAct}σ)`);
   }
 
   riskScore = Math.min(100, Math.max(5, riskScore));
@@ -190,8 +178,8 @@ export function predictHealthRisks(cow, customBaseline = null) {
     leadTime = 'إنذار مبكر: متبقي 24-36 ساعة قبل تفاقم الأعراض السريرية وتخثر الحليب';
   } else if (riskScore >= 40) {
     riskLevel = 'متوسط (إنذار وقائي)';
-    suspectedDisease = 'بداية اضطراب تخمر الكرش / حموضة خفيفة (SARA - Subacute Ruminal Acidosis)';
-    recommendedAction = 'تعديل نسبة الألياف في العليقة وتوفير بيكربونات الصوديوم وإعادة قياس الاجترار بعد 4 ساعات.';
+    suspectedDisease = 'بداية إجهاد أو وعكة صحية (انخفاض حركة مع تغير حراري)';
+    recommendedAction = 'مراجعة البيئة والعليقة وفحص البقرة سريرياً مع مراقبة مؤشر الحركة خلال الساعات الأربع القادمة.';
     leadTime = 'إنذار مبكر: متبقي 36-48 ساعة قبل هبوط إنتاجية الحليب';
   }
 
@@ -204,7 +192,6 @@ export function predictHealthRisks(cow, customBaseline = null) {
     predictionLeadTime: leadTime,
     zScores: {
       temperature: zTemp,
-      rumination: zRum,
       activity: zAct
     }
   };
@@ -261,7 +248,7 @@ export function predictCalvingOnset(cow, customBaseline = null) {
  */
 export function detectEarlyLameness(cow, customBaseline = null) {
   const activity = cow.activity_index ?? cow.activityIndex ?? 100;
-  const rumination = cow.rumination ?? 450;
+  const temp = cow.temperature ?? 38.5;
   const baseline = customBaseline || getCowBaseline(cow.id, cow);
 
   const zAct = calculateZScore(activity, baseline.meanActivity, baseline.stdActivity);
@@ -270,8 +257,8 @@ export function detectEarlyLameness(cow, customBaseline = null) {
   let severityLabel = 'حركة طبيعية وممشى سليم';
   let actionAdvice = 'لا توجد علامات عرج.';
 
-  if (zAct <= -2.5 && rumination >= 400) {
-    // Cow has normal rumination (not sick systemically) but avoids moving -> Local musculoskeletal issue
+  if (zAct <= -2.5 && temp < 39.3) {
+    // Cow has normal temperature (not febrile) but avoids moving -> Local musculoskeletal issue
     lamenessRisk = 82;
     severityLabel = 'اشتباه عرج في مراحله الأولى (الدرجة 2-3)';
     actionAdvice = 'فحص أظلاف البقرة فوراً وتقليم الحافر المتضرر لتفادي قرحة باطن الحافر المزمنة.';

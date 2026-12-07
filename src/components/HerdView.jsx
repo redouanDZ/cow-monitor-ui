@@ -254,9 +254,9 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                 </div>
 
                 <div className="sensor-metric-pill">
-                  <div className="sensor-metric-title">الاجترار</div>
-                  <div style={{ fontSize: '16px', fontWeight: 'bold', fontFamily: 'var(--font-latin)', color: cow.rumination < 320 ? 'var(--warning)' : 'inherit' }}>
-                    {cow.rumination} <span style={{ fontSize: '11px', fontWeight: 'normal' }}>د/ي</span>
+                  <div className="sensor-metric-title">الحركة</div>
+                  <div style={{ fontSize: '16px', fontWeight: 'bold', fontFamily: 'var(--font-latin)', color: cow.activityIndex >= 200 ? 'var(--warning)' : cow.activityIndex <= 60 ? 'var(--critical)' : 'inherit' }}>
+                    {cow.activityIndex ?? '—'} <span style={{ fontSize: '11px', fontWeight: 'normal' }}>نقطة</span>
                   </div>
                 </div>
 
@@ -290,7 +290,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                 <th>الحظيرة</th>
                 <th>الحالة</th>
                 <th>درجة الحرارة</th>
-                <th>دقائق الاجترار</th>
+                <th>مؤشر الحركة</th>
                 <th>إنتاج الحليب</th>
                 <th>طوق ESP32</th>
                 <th>البطارية</th>
@@ -308,7 +308,9 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                   <td data-label="درجة الحرارة" style={{ fontWeight: 'bold', color: cow.temperature > 39.3 ? 'var(--critical)' : 'inherit' }}>
                     {cow.temperature}°C
                   </td>
-                  <td data-label="دقائق الاجترار">{cow.rumination} د/يوم</td>
+                  <td data-label="مؤشر الحركة" style={{ fontWeight: 'bold', color: cow.activityIndex >= 200 ? 'var(--warning)' : cow.activityIndex <= 60 ? 'var(--critical)' : 'inherit' }}>
+                    {cow.activityIndex ?? '—'} نقطة
+                  </td>
                   <td data-label="إنتاج الحليب" style={{ fontWeight: 'bold' }}>{cow.dailyMilkYield} L</td>
                   <td data-label="طوق ESP32" style={{ fontFamily: 'var(--font-latin)', color: 'var(--cyan)' }}>{cow.deviceId}</td>
                   <td data-label="البطارية" style={{ color: cow.collarBattery < 20 ? 'var(--warning)' : 'inherit' }}>{cow.collarBattery}%</td>

@@ -51,7 +51,6 @@ RTC_DATA_ATTR int bootCounter = 0;
 RTC_DATA_ATTR uint8_t rtcWifiChannel = 0;
 RTC_DATA_ATTR uint8_t rtcBssid[6] = {0};
 RTC_DATA_ATTR bool rtcHasFastWifiCache = false;
-RTC_DATA_ATTR int cumulativeRuminationMinutes = 450;
 RTC_DATA_ATTR int lastActivityIndex = 100;
 
 // Setup sensor objects
@@ -87,10 +86,10 @@ String getUtcIsoTimestamp() {
 // ==========================================
 // 3. CRYPTOGRAPHIC HMAC-SHA256 SIGNATURE
 // ==========================================
-// Canonical HMAC-SHA256 signature calculated over all 7 telemetry fields:
-// deviceId:timestamp:temperature:activityIndex:ruminationMinutes:battery:rssi
-String computeHMAC(const String& deviceId, const String& timestamp, const String& tempStr, int activity, int rumination, int battery, int rssi) {
-  String payload = deviceId + ":" + timestamp + ":" + tempStr + ":" + String(activity) + ":" + String(rumination) + ":" + String(battery) + ":" + String(rssi);
+// Canonical HMAC-SHA256 signature calculated over Temperature + Activity fields:
+// deviceId:timestamp:temperature:activityIndex:battery:rssi
+String computeHMAC(const String& deviceId, const String& timestamp, const String& tempStr, int activity, int battery, int rssi) {
+  String payload = deviceId + ":" + timestamp + ":" + tempStr + ":" + String(activity) + ":" + String(battery) + ":" + String(rssi);
 
   byte hmacResult[32];
   mbedtls_md_context_t ctx;
@@ -136,7 +135,7 @@ int readBatteryLevel() {
 }
 
 // ==========================================
-// 5. MPU6050 ACCELEROMETER & RUMINATION ENGINE
+// 5. MPU6050 ACCELEROMETER & MOVEMENT ENGINE
 // ==========================================
 void initMPU6050() {
   Wire.beginTransmission(MPU6050_ADDR);
@@ -145,7 +144,7 @@ void initMPU6050() {
   Wire.endTransmission(true);
 }
 
-int sampleActivityAndChewing(int& estimatedRumination) {
+int sampleMovementActivity() {
   // Edge AI Buffer: Sample acceleration at 50Hz (32 samples window)
   const int SAMPLES = 32;
   float axBuf[SAMPLES], ayBuf[SAMPLES], azBuf[SAMPLES];
@@ -170,25 +169,22 @@ int sampleActivityAndChewing(int& estimatedRumination) {
     delay(20); // 50 Hz sampling rate
   }
 
-  // 1. Run On-Chip TinyML Feature Extractor & Behavioral Classification
+  // 1. Run On-Chip TinyML Feature Extractor & Behavioral Movement Classification
   EthogramFeatures feats = TinyMLEdgeClassifier::extractFeatures(axBuf, ayBuf, azBuf, SAMPLES);
   CowBehaviorState state = TinyMLEdgeClassifier::classify(feats);
-  Serial.printf("🧠 [Edge AI] Behavior: %s (Cadence: %.2fHz, Var: %.3f)\n", 
-                TinyMLEdgeClassifier::getStateLabel(state), feats.chewingCadenceHz, feats.variance);
+  Serial.printf("🧠 [Edge AI] Behavior: %s (Var: %.3f, Pitch: %.1f°)\n",
+                TinyMLEdgeClassifier::getStateLabel(state), feats.variance, feats.pitchAngleDeg);
 
-  // 2. Adjust cumulative rumination and activity index dynamically
+  // 2. Compute movement activity index from accelerometer variance and state
   int computedActivity = 100;
 
   switch (state) {
-    case STATE_RUMINATING:
-      estimatedRumination += 5; // Accumulate chewing minutes
-      if (estimatedRumination > 580) estimatedRumination = 540;
-      computedActivity = 85 + (int)(feats.variance * 60.0f);
-      break;
-
     case STATE_MOUNTING:
       computedActivity = 240 + (int)(feats.variance * 80.0f);
-      estimatedRumination -= 3;
+      break;
+
+    case STATE_RESTLESS_PAIN:
+      computedActivity = 180 + (int)(feats.variance * 50.0f);
       break;
 
     case STATE_WALKING:
@@ -196,12 +192,11 @@ int sampleActivityAndChewing(int& estimatedRumination) {
       break;
 
     case STATE_GRAZING:
-      computedActivity = 120;
+      computedActivity = 120 + (int)(feats.variance * 40.0f);
       break;
 
-    case STATE_RESTLESS_PAIN:
-      computedActivity = 180;
-      estimatedRumination -= 4;
+    case STATE_ACTIVE_STANDING:
+      computedActivity = 95 + (int)(feats.variance * 50.0f);
       break;
 
     case STATE_LYING_RESTING:
@@ -212,7 +207,7 @@ int sampleActivityAndChewing(int& estimatedRumination) {
 
   if (computedActivity > 350) computedActivity = 350;
   if (computedActivity < 40)  computedActivity = 40;
-  if (estimatedRumination < 200) estimatedRumination = 200;
+  lastActivityIndex = computedActivity;
 
   return computedActivity;
 }
@@ -235,7 +230,7 @@ float readBodyTemperature() {
 // ==========================================
 // 7. ULTRA-FAST WI-FI CONNECT & HTTP TRANSMISSION
 // ==========================================
-bool sendTelemetryPayload(float temp, int activity, int rumination, int battery) {
+bool sendTelemetryPayload(float temp, int activity, int battery) {
   unsigned long startConnect = millis();
   
   // Fast connect using cached BSSID and Channel if available
@@ -275,7 +270,7 @@ bool sendTelemetryPayload(float temp, int activity, int rumination, int battery)
   }
 
   String tempStr = formatFloatForHmac(temp);
-  String hmacSig = computeHMAC(DEVICE_ID, timestampStr, tempStr, activity, rumination, battery, rssi);
+  String hmacSig = computeHMAC(DEVICE_ID, timestampStr, tempStr, activity, battery, rssi);
 
   HTTPClient http;
   http.begin(SERVER_ENDPOINT);
@@ -287,7 +282,6 @@ bool sendTelemetryPayload(float temp, int activity, int rumination, int battery)
   jsonBody += "\"timestamp\":\"" + timestampStr + "\",";
   jsonBody += "\"temperature\":" + tempStr + ",";
   jsonBody += "\"activityIndex\":" + String(activity) + ",";
-  jsonBody += "\"ruminationMinutes\":" + String(rumination) + ",";
   jsonBody += "\"battery\":" + String(battery) + ",";
   jsonBody += "\"rssi\":" + String(rssi);
   jsonBody += "}";
@@ -326,16 +320,16 @@ void setup() {
   initMPU6050();
   tempSensors.begin();
 
-  // 1. Read Sensors
+  // 1. Read Sensors (Temperature & Movement Activity only)
   float bodyTemp = readBodyTemperature();
-  int activity = sampleActivityAndChewing(cumulativeRuminationMinutes);
+  int activity = sampleMovementActivity();
   int batteryPct = readBatteryLevel();
 
-  Serial.printf("📊 [Sensors] Temp: %.2f°C | Activity: %d | Rumination: %d min | Battery: %d%%\n",
-                bodyTemp, activity, cumulativeRuminationMinutes, batteryPct);
+  Serial.printf("📊 [Sensors] Temp: %.2f°C | Activity: %d | Battery: %d%%\n",
+                bodyTemp, activity, batteryPct);
 
   // 2. Transmit Data to CowMonitor Gateway / Backend
-  bool sent = sendTelemetryPayload(bodyTemp, activity, cumulativeRuminationMinutes, batteryPct);
+  bool sent = sendTelemetryPayload(bodyTemp, activity, batteryPct);
 
   // 3. Power Down Sensor Rail to eliminate parasitic current
   digitalWrite(SENSOR_POWER_PIN, HIGH);

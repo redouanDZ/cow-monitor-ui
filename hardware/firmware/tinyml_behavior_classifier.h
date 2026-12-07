@@ -22,12 +22,12 @@
 #include <math.h>
 
 enum CowBehaviorState {
-  STATE_LYING_RESTING = 0,
-  STATE_RUMINATING    = 1,
-  STATE_GRAZING       = 2,
-  STATE_WALKING       = 3,
-  STATE_MOUNTING      = 4,
-  STATE_RESTLESS_PAIN = 5
+  STATE_LYING_RESTING   = 0,
+  STATE_ACTIVE_STANDING = 1,
+  STATE_GRAZING         = 2,
+  STATE_WALKING         = 3,
+  STATE_MOUNTING        = 4,
+  STATE_RESTLESS_PAIN   = 5
 };
 
 struct EthogramFeatures {
@@ -113,20 +113,15 @@ public:
       return STATE_WALKING;
     }
 
-    // 3. Low to Moderate Variance: Distinguish Rumination vs Grazing vs Resting
+    // 3. Low to Moderate Variance: Distinguish Resting vs Grazing vs Standing Activity
     if (f.variance < 0.015f) {
       // Extremely low movement: Animal is lying down resting
       return STATE_LYING_RESTING;
     }
 
-    // 4. Head lowered significantly downwards (> 30 degrees tilt) -> Grazing
+    // 4. Head lowered significantly downwards (> 28 degrees tilt) -> Grazing
     if (f.pitchAngleDeg < -28.0f) {
       return STATE_GRAZING;
-    }
-
-    // 5. Rhythmic jaw movements in the ~0.7 to 1.4 Hz range -> Ruminating (Cud Chewing)
-    if (f.chewingCadenceHz >= 0.70f && f.chewingCadenceHz <= 1.45f && f.variance >= 0.015f && f.variance <= 0.16f) {
-      return STATE_RUMINATING;
     }
 
     // Fallback based on posture tilt
@@ -134,18 +129,18 @@ public:
       return STATE_LYING_RESTING;
     }
 
-    return STATE_RUMINATING;
+    return STATE_ACTIVE_STANDING;
   }
 
   static const char* getStateLabel(CowBehaviorState state) {
     switch (state) {
-      case STATE_LYING_RESTING: return "راحة وركود (Lying)";
-      case STATE_RUMINATING:    return "اجترار فكي نشط (Ruminating)";
-      case STATE_GRAZING:       return "رعي وتغذية (Grazing)";
-      case STATE_WALKING:       return "مشي وحركة (Walking)";
-      case STATE_MOUNTING:      return "وثب وجموح شبق (Mounting/Heat)";
-      case STATE_RESTLESS_PAIN: return "قلق وتوجع (Restless/Pain)";
-      default:                  return "غير محدد";
+      case STATE_LYING_RESTING:   return "راحة وركود (Lying)";
+      case STATE_ACTIVE_STANDING: return "وقوف ونشاط معتدل (Standing Active)";
+      case STATE_GRAZING:         return "رعي وحركة تغذية (Grazing)";
+      case STATE_WALKING:         return "مشي وحركة (Walking)";
+      case STATE_MOUNTING:        return "وثب وجموح شبق (Mounting/Heat)";
+      case STATE_RESTLESS_PAIN:   return "قلق وتوجع (Restless/Pain)";
+      default:                    return "غير محدد";
     }
   }
 };

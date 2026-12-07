@@ -9,7 +9,8 @@ export const mockFarmStats = {
   cowsUnderTreatment: 3,
   estrusDetected: 4,
   avgMilkYield: 31.8, // L/day
-  avgRumination: 472, // minutes/day
+  avgActivity: 112, // activity index
+  activityMinThreshold: 60,
   thiIndex: 71.4, // Temperature Humidity Index
   thiStatus: "تحذير إجهاد حراري معتدل",
   collarsOnline: 122,
@@ -220,7 +221,7 @@ export const mockAlerts = [
     cowTag: "1088 (ريحانة)",
     location: "حظيرة الحليب (أ)",
     time: "منذ 45 دقيقة",
-    metric: "مؤشر النشاط +145% | انخفاض اجترار 28%",
+    metric: "مؤشر الحركة +145% (245 نقطة) | حرارة 39.1°C",
     acknowledged: false,
     recommendation: "أفضل نافذة للتلقيح الصناعي خلال 6 - 12 ساعة القادمة لضمان أعلى نسبة إخصاب."
   },

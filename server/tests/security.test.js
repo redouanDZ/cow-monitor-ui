@@ -115,6 +115,38 @@ async function runSecurityTests() {
     }
   });
 
+  // Test 1b: Legitimate Temperature + Activity Packet (6-field HMAC without ruminationMinutes)
+  await testCase('1b. Legitimate Temperature + Activity packet without ruminationMinutes accepted (200)', async () => {
+    await new Promise(r => setTimeout(r, 1600));
+    const timestamp = new Date().toISOString();
+    const temp = 38.7;
+    const deviceId = 'ESP32-CM-9A4B';
+    const secret = deviceSecretFor(deviceId);
+    const sig = crypto.createHmac('sha256', secret)
+      .update(`${deviceId}:${timestamp}:${temp}:135:94:-61`)
+      .digest('hex');
+
+    const res = await fetch(API_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Signature': sig
+      },
+      body: JSON.stringify({
+        deviceId,
+        temperature: temp,
+        activityIndex: 135,
+        battery: 94,
+        rssi: -61,
+        timestamp
+      })
+    });
+
+    if (res.status !== 200) {
+      throw new Error(`Expected HTTP 200 for Temp+Activity packet but got ${res.status}`);
+    }
+  });
+
   // Test 2: Missing Signature Header (Must be rejected with 401 Unauthorized)
   await testCase('2. Missing Signature Header completely rejected (Must be 401 Unauthorized)', async () => {
     const timestamp = new Date().toISOString();

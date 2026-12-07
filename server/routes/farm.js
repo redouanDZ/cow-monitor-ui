@@ -22,7 +22,8 @@ export function createFarmRouter(broadcast) {
           SUM(CASE WHEN status = 'treatment' THEN 1 ELSE 0 END) as cowsUnderTreatment,
           SUM(CASE WHEN status = 'estrus' THEN 1 ELSE 0 END) as estrusDetected,
           AVG(daily_milk_yield) as avgMilkYield,
-          AVG(rumination) as avgRumination
+          AVG(rumination) as avgRumination,
+          AVG(activity_index) as avgActivity
         FROM cows
         WHERE farm_id = ?
       `).get(farmId);
@@ -42,6 +43,7 @@ export function createFarmRouter(broadcast) {
           location: settings.location,
           feverThreshold: settings.fever_threshold,
           ruminationMinThreshold: settings.rumination_min_threshold,
+          activityMinThreshold: settings.activity_min_threshold ?? 60,
           thiIndex: settings.thi_index,
           thiStatus: settings.thi_status,
           totalCows: counts?.totalCows || 0,
@@ -52,6 +54,7 @@ export function createFarmRouter(broadcast) {
           estrusDetected: counts?.estrusDetected || 0,
           avgMilkYield: counts?.totalCows ? Number((counts.avgMilkYield ?? 0).toFixed(1)) : 0,
           avgRumination: counts?.totalCows ? Math.round(counts.avgRumination ?? 0) : 0,
+          avgActivity: counts?.totalCows ? Math.round(counts.avgActivity ?? 0) : 0,
           collarsOnline: deviceCounts?.collarsOnline || 0,
           collarsTotal: deviceCounts?.collarsTotal || 0
         }
@@ -71,6 +74,7 @@ export function createFarmRouter(broadcast) {
         location,
         feverThreshold,
         ruminationMinThreshold,
+        activityMinThreshold,
         estrusActivityMultiplier,
         thiIndex,
         thiStatus
@@ -83,12 +87,13 @@ export function createFarmRouter(broadcast) {
             location = COALESCE(?, location),
             fever_threshold = COALESCE(?, fever_threshold),
             rumination_min_threshold = COALESCE(?, rumination_min_threshold),
+            activity_min_threshold = COALESCE(?, activity_min_threshold),
             estrus_activity_multiplier = COALESCE(?, estrus_activity_multiplier),
             thi_index = COALESCE(?, thi_index),
             thi_status = COALESCE(?, thi_status),
             updated_at = CURRENT_TIMESTAMP
           WHERE farm_id = ?
-        `).run(farmName, location, feverThreshold, ruminationMinThreshold, estrusActivityMultiplier, thiIndex, thiStatus, farmId);
+        `).run(farmName, location, feverThreshold, ruminationMinThreshold, activityMinThreshold, estrusActivityMultiplier, thiIndex, thiStatus, farmId);
 
         // مزامنة العتبات المحدّثة مع قواعد الإنتاج الفعلية (is_shadow = 0) حتى تطبق فوراً في محرك القياسات
         if (feverThreshold !== undefined || ruminationMinThreshold !== undefined) {

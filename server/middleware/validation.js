@@ -130,6 +130,7 @@ export function validateFarmSettings(req, res, next) {
     location,
     feverThreshold,
     ruminationMinThreshold,
+    activityMinThreshold,
     estrusActivityMultiplier,
     thiIndex
   } = req.body || {};
@@ -154,6 +155,17 @@ export function validateFarmSettings(req, res, next) {
       });
     }
     req.body.ruminationMinThreshold = rum;
+  }
+
+  if (activityMinThreshold !== undefined) {
+    const actMin = parseInt(activityMinThreshold, 10);
+    if (isNaN(actMin) || actMin < 20 || actMin > 250) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR: الحد الأدنى لمؤشر الحركة يجب أن يكون بين 20 و 250'
+      });
+    }
+    req.body.activityMinThreshold = actMin;
   }
 
   if (estrusActivityMultiplier !== undefined) {
