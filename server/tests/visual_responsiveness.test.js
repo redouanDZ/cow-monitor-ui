@@ -40,6 +40,31 @@ async function setupTestUser() {
     ON CONFLICT(user_id, farm_id) DO NOTHING
   `).run(userId, farmId);
 
+  // Seed realistic cows, devices, and alerts on farm-audit-alpha so tables, cards, and CowDetailModal are exercised
+  db.prepare(`
+    INSERT INTO cows (id, tag_number, name, breed, barn_group, status, status_label, lactation_number, days_in_milk, daily_milk_yield, device_id, collar_battery, signal_rssi, temperature, activity_index, health_score, estrus_probability, farm_id)
+    VALUES
+      ('cow-audit-1', 'AUD-101', 'نجمة التدقيق', 'هولشتاين (Holstein)', 'حظيرة الحليب (أ)', 'lactating', 'حلوب نشطة', 2, 110, 34.2, 'ESP32-AUD-01', 91, -63, 38.6, 128, 94, 8, ?),
+      ('cow-audit-2', 'AUD-102', 'زهرة التدقيق', 'هولشتاين (Holstein)', 'حظيرة الحليب (ب)', 'estrus', 'موسم شبق محتمل', 1, 75, 29.8, 'ESP32-AUD-02', 78, -68, 39.2, 238, 88, 86, ?)
+    ON CONFLICT(id) DO UPDATE SET temperature = excluded.temperature, activity_index = excluded.activity_index, farm_id = excluded.farm_id
+  `).run(farmId, farmId);
+
+  db.prepare(`
+    INSERT INTO devices (id, device_id, mac_address, firmware_version, battery_level, signal_rssi, status, cow_id, farm_id)
+    VALUES
+      ('dev-audit-1', 'ESP32-AUD-01', 'AA:BB:CC:DD:01:01', 'v2.1.0-temp-act', 91, -63, 'online', 'cow-audit-1', ?),
+      ('dev-audit-2', 'ESP32-AUD-02', 'AA:BB:CC:DD:01:02', 'v2.1.0-temp-act', 78, -68, 'online', 'cow-audit-2', ?)
+    ON CONFLICT(id) DO UPDATE SET cow_id = excluded.cow_id, farm_id = excluded.farm_id
+  `).run(farmId, farmId);
+
+  const existingAlert = db.prepare('SELECT id FROM alerts WHERE cow_id = ? AND farm_id = ?').get('cow-audit-2', farmId);
+  if (!existingAlert) {
+    db.prepare(`
+      INSERT INTO alerts (cow_id, tag_number, cow_name, type, severity, title, description, action_tip, acknowledged, farm_id)
+      VALUES ('cow-audit-2', 'AUD-102', 'زهرة التدقيق', 'estrus', 'warning', 'رصد نشاط شبق مرتفع', 'ارتفاع مؤشر الحركة إلى 238 بالتزامن مع ارتفاع حراري طفيف (39.2°م).', 'فحص علامات الشبق والتجهيز للتلقيح.', 0, ?)
+    `).run(farmId);
+  }
+
   return { email: testEmail, password: testPass };
 }
 
@@ -202,20 +227,28 @@ async function runVisualResponsivenessAudit() {
       // 9. CowDetailModal test
       await navigateToTab('herd', 'إدارة قطيع');
       const firstCowCard = page.locator('.glass-card[role="button"]').first();
-      if (await firstCowCard.count() > 0) {
-        await firstCowCard.click();
-        await page.waitForTimeout(400);
+      assert((await firstCowCard.count()) > 0, `Expected seeded cow cards on ${vp.name}`);
+      await firstCowCard.click();
+      await page.waitForTimeout(400);
 
-        const modalVisible = await page.locator('[role="dialog"]').isVisible();
-        if (modalVisible) {
-          await checkNoHorizontalOverflow(page, `${vp.name} - CowDetailModal`);
-          await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${vp.name}_09_cow_detail_modal.png`) });
+      const modalVisible = await page.locator('[role="dialog"]').isVisible();
+      assert(modalVisible, `CowDetailModal should open on ${vp.name}`);
+      await checkNoHorizontalOverflow(page, `${vp.name} - CowDetailModal`);
+      await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${vp.name}_09_cow_detail_modal.png`) });
 
-          // Test Esc key closing
-          await page.keyboard.press('Escape');
-          await page.waitForTimeout(300);
-          console.log(`  ✅ [${vp.name}] CowDetailModal: Fullscreen/responsive & Esc close verified`);
-        }
+      // Test Esc key closing
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+      console.log(`  ✅ [${vp.name}] CowDetailModal: Fullscreen/responsive & Esc close verified`);
+
+      // 10. Dark Mode Spot-Check on Desktop & Standard Mobile
+      if (vp.name === '1440_desktop' || vp.name === '360_mobile_std') {
+        await navigateToTab('dashboard', 'لوحة القيادة');
+        await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+        await page.waitForTimeout(250);
+        await checkNoHorizontalOverflow(page, `${vp.name} - DarkMode Dashboard`);
+        await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${vp.name}_10_dark_dashboard.png`) });
+        console.log(`  ✅ [${vp.name}] DarkMode Dashboard: 0 overflow & theme verified`);
       }
 
       await context.close();

@@ -250,11 +250,11 @@ export default function App() {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#f8fafc',
+        background: 'var(--bg-app)',
         gap: '16px'
       }}>
         <BrandLogo variant="mark" size={56} label="" />
-        <p style={{ fontSize: '14px', fontWeight: '700', color: '#475569' }}>
+        <p style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-muted)' }}>
           جاري تهيئة منظومة BOVIMOOVE...
         </p>
       </div>
@@ -278,18 +278,18 @@ export default function App() {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#f8fafc',
+        background: 'var(--bg-app)',
         padding: '24px',
         textAlign: 'center',
         direction: 'rtl'
       }}>
         <div style={{
           maxWidth: '480px',
-          background: '#ffffff',
+          background: 'var(--bg-card)',
           padding: '36px 32px',
           borderRadius: '24px',
-          boxShadow: '0 20px 40px -15px rgba(0,0,0,0.07)',
-          border: '1px solid #fee2e2',
+          boxShadow: 'var(--shadow-lg)',
+          border: '1px solid var(--critical-border)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -299,18 +299,18 @@ export default function App() {
             width: '60px',
             height: '60px',
             borderRadius: '18px',
-            background: '#fee2e2',
-            color: '#dc2626',
+            background: 'var(--critical-light)',
+            color: 'var(--critical)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
           }}>
             <AlertCircle size={32} />
           </div>
-          <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
+          <h2 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>
             تعذر الاتصال بالخادم
           </h2>
-          <p style={{ fontSize: '14px', color: '#64748b', margin: 0, lineHeight: '1.6' }}>
+          <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.6' }}>
             {backendError}
           </p>
           <button
@@ -339,12 +339,12 @@ export default function App() {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#f8fafc',
+        background: 'var(--bg-app)',
         gap: '16px',
         direction: 'rtl'
       }}>
         <BrandLogo variant="mark" size={56} label="" />
-        <p style={{ fontSize: '15px', fontWeight: '700', color: '#475569' }}>
+        <p style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-muted)' }}>
           جاري تحميل بيانات المزرعة والأبقار...
         </p>
       </div>
@@ -394,7 +394,7 @@ export default function App() {
       <main className="main-wrapper">
         {/* Top Header Bar */}
         <header className="top-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="top-bar-header">
             <button
               type="button"
               className="mobile-menu-btn"
@@ -409,48 +409,30 @@ export default function App() {
             </div>
           </div>
 
-          <div className="top-actions" style={{ flexWrap: 'wrap', gap: '10px' }}>
+          <div className="top-actions">
             {/* Live ESP32 Collar Stream Status Indicator */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              background: isLiveConnected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.1)',
-              border: `1px solid ${isLiveConnected ? '#10b981' : '#f87171'}`,
-              color: isLiveConnected ? '#065f46' : '#991b1b',
-              fontSize: '13px',
-              fontWeight: '700'
-            }}>
+            <div className={`top-live-pill ${isLiveConnected ? 'live' : 'connecting'}`}>
               <Radio size={16} className={isLiveConnected ? 'spin-icon' : ''} style={{ animationDuration: '3s' }} />
               <span style={{
                 width: '8px',
                 height: '8px',
                 borderRadius: '50%',
-                background: isLiveConnected ? '#10b981' : '#ef4444',
-                boxShadow: isLiveConnected ? '0 0 8px #10b981' : 'none'
+                background: isLiveConnected ? 'var(--success)' : 'var(--critical)',
+                boxShadow: isLiveConnected ? '0 0 8px var(--success)' : 'none'
               }}></span>
               <span>{isLiveConnected ? 'بث أطواق ESP32 حي ومباشر' : 'جاري الاتصال بالأطواق...'}</span>
             </div>
 
             {/* Farm Switcher Dropdown */}
             {memberships && memberships.length > 1 ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#ffffff', padding: '4px 10px', borderRadius: '12px', border: '1px solid #cbd5e1' }}>
-                <Building2 size={16} color="#059669" />
+              <div className="top-pill-box" style={{ padding: '4px 10px' }}>
+                <Building2 size={16} color="var(--primary)" />
                 <select
                   value={activeFarmId || ''}
                   onChange={handleFarmSwitch}
                   disabled={switchingFarm}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    fontSize: '13px',
-                    fontWeight: '700',
-                    color: '#0f172a',
-                    cursor: 'pointer',
-                    outline: 'none'
-                  }}
+                  className="top-farm-select"
+                  aria-label="تبديل المزرعة النشطة"
                 >
                   {memberships.map(m => (
                     <option key={m.farm_id} value={m.farm_id}>
@@ -460,26 +442,17 @@ export default function App() {
                 </select>
               </div>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '700', color: '#334155' }}>
-                <Building2 size={16} color="#059669" />
+              <div className="top-pill-box">
+                <Building2 size={16} color="var(--primary)" />
                 <span>{activeFarm?.name || 'المزرعة الحالية'}</span>
               </div>
             )}
 
             {/* User Profile Pill & Role Badge */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '4px 12px',
-              background: '#ffffff',
-              borderRadius: '12px',
-              border: '1px solid #e2e8f0',
-              fontSize: '13px'
-            }}>
+            <div className="top-pill-box" style={{ padding: '4px 10px' }}>
               <div>
-                <div style={{ fontWeight: '800', color: '#0f172a' }}>{user?.name}</div>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>{getRoleLabel()}</div>
+                <div style={{ fontWeight: '800', color: 'var(--text-main)' }}>{user?.name}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{getRoleLabel()}</div>
               </div>
 
               <button

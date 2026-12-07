@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light dark;
   --font-arabic: 'Cairo', system-ui, -apple-system, sans-serif;
   --font-latin: 'Outfit', system-ui, -apple-system, sans-serif;
   
@@ -71,8 +72,13 @@
   --transition-normal: 0.25s ease;
 }
 
+[data-theme="light"] {
+  color-scheme: light;
+}
+
 /* Dark Theme Variables (WCAG Contrast >= 4.5:1) */
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-app: #0b1120;
   --bg-sidebar: #0f172a;
   --bg-topbar: #0f172a;
@@ -156,6 +162,7 @@
     --text-dim: #94a3b8;
     --text-inverse: #0f172a;
     
+    --brand-wordmark: #80c041;
     --primary: #10b981;
     --primary-light: rgba(16, 185, 129, 0.15);
     --primary-glow: rgba(16, 185, 129, 0.25);

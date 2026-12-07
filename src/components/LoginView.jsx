@@ -38,26 +38,25 @@ export default function LoginView() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      background: 'linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #f1f5f9 100%)',
+      background: 'var(--bg-app)',
       padding: '20px',
       direction: 'rtl'
     }}>
       <div style={{
         width: '100%',
         maxWidth: '440px',
-        background: '#ffffff',
+        background: 'var(--bg-card)',
         borderRadius: '24px',
         padding: '36px 32px',
-        boxShadow: '0 20px 40px -15px rgba(5, 150, 105, 0.15), 0 0 1px 1px rgba(0,0,0,0.05)',
-        border: '1px solid rgba(16, 185, 129, 0.2)',
-        '--brand-wordmark': '#047314'
+        boxShadow: 'var(--shadow-lg)',
+        border: '1px solid var(--border-card)'
       }}>
         {/* Brand Header */}
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
           <h1 style={{ margin: '0 0 10px 0', display: 'flex', justifyContent: 'center' }}>
             <BrandLogo variant="lockup" size={74} wordmarkWidth={210} label="BOVIMOOVE" />
           </h1>
-          <p style={{ fontSize: '13px', color: '#64748b', margin: 0, fontWeight: '600' }}>
+          <p style={{ fontSize: '13px', color: 'var(--text-dim)', margin: 0, fontWeight: '600' }}>
             منظومة الرعاية الذكية والمراقبة الحيوية لقطعان الأبقار
           </p>
         </div>
@@ -70,9 +69,9 @@ export default function LoginView() {
             gap: '10px',
             padding: '12px 14px',
             borderRadius: '12px',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#dc2626',
+            background: 'var(--critical-light)',
+            border: '1px solid var(--critical-border)',
+            color: 'var(--critical-text)',
             fontSize: '13px',
             fontWeight: '600',
             marginBottom: '20px'
@@ -85,21 +84,28 @@ export default function LoginView() {
         {/* Login Form */}
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#334155', marginBottom: '8px' }}>
+            <label htmlFor="login-email" style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '8px' }}>
               البريد الإلكتروني
             </label>
             <div style={{ position: 'relative' }}>
               <input
+                id="login-email"
+                name="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="example@farm.com"
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint="next"
                 required
                 style={{
                   width: '100%',
                   padding: '12px 40px 12px 14px',
                   borderRadius: '12px',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-input)',
+                  color: 'var(--text-main)',
                   fontSize: '14px',
                   outline: 'none',
                   transition: 'all 0.2s',
@@ -107,26 +113,32 @@ export default function LoginView() {
                   textAlign: 'right'
                 }}
               />
-              <Mail size={18} color="#94a3b8" style={{ position: 'absolute', right: '14px', top: '14px' }} />
+              <Mail size={18} color="var(--text-dim)" style={{ position: 'absolute', right: '14px', top: '14px', pointerEvents: 'none' }} />
             </div>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#334155', marginBottom: '8px' }}>
+            <label htmlFor="login-password" style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '8px' }}>
               كلمة المرور
             </label>
             <div style={{ position: 'relative' }}>
               <input
+                id="login-password"
+                name="password"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
+                autoComplete="current-password"
+                enterKeyHint="done"
                 required
                 style={{
                   width: '100%',
                   padding: '12px 40px 12px 40px',
                   borderRadius: '12px',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-input)',
+                  color: 'var(--text-main)',
                   fontSize: '14px',
                   outline: 'none',
                   transition: 'all 0.2s',
@@ -134,18 +146,25 @@ export default function LoginView() {
                   textAlign: 'right'
                 }}
               />
-              <Lock size={18} color="#94a3b8" style={{ position: 'absolute', right: '14px', top: '14px' }} />
+              <Lock size={18} color="var(--text-dim)" style={{ position: 'absolute', right: '14px', top: '14px', pointerEvents: 'none' }} />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                 style={{
                   position: 'absolute',
-                  left: '12px',
-                  top: '12px',
+                  left: '8px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
                   cursor: 'pointer',
-                  color: '#94a3b8'
+                  color: 'var(--text-dim)',
+                  minHeight: '44px',
+                  minWidth: '44px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
                 }}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -179,8 +198,8 @@ export default function LoginView() {
           </button>
         </form>
 
-        <div style={{ marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: '#94a3b8', fontSize: '11px' }}>
-          <ShieldCheck size={14} color="#10b981" />
+        <div style={{ marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: 'var(--text-dim)', fontSize: '11px' }}>
+          <ShieldCheck size={14} color="var(--primary)" />
           <span>محمي بتشفير scrypt وكوكيز HTTP-Only الآمنة ضد CSRF</span>
         </div>
       </div>
