@@ -308,6 +308,12 @@ async function runTestSuite() {
     });
     assert(farmerInviteRes.status === 403, 'منع المزارع (farmer) من إنشاء دعوات أعضاء جدد (403)');
 
+    // Case C: Farmer tries to access accuracy analytics (Shadow Mode isolation) -> 403 Forbidden
+    const farmerAccRes = await fetch(`${BASE_URL}/api/analytics/accuracy`, {
+      headers: { 'Cookie': farmerCookie }
+    });
+    assert(farmerAccRes.status === 403, 'حجب GET /api/analytics/accuracy عن الفلاح لمنع تسرب مقاييس Shadow Mode (403)');
+
     // 5.2 Vet succeeds on events, insemination, calibration, but fails on cow edit/delete and farm settings
     const vetEventsRes = await fetch(`${BASE_URL}/api/events`, {
       method: 'POST',
@@ -742,6 +748,72 @@ async function runTestSuite() {
       import('./server/index.js');
     `], { cwd: process.cwd(), encoding: 'utf8' });
     assert(shortKeyProc.status !== 0, 'الإقلاع في الإنتاج بمفاتيح قصيرة يخرج بكود خطأ');
+
+    // -------------------------------------------------------------
+    // Test 12: Stage 2 Security & Multi-Tenancy Regressions
+    // -------------------------------------------------------------
+    console.log('\n--- 12. اختبارات المرحلة الثانية (اختطاف الطوق، تعدد المزارع، والدعوات) ---');
+
+    // 12.1 Same-farm collar hijacking blocked (409)
+    db.prepare("DELETE FROM cows WHERE tag_number IN ('SAME-1', 'SAME-2', 'SHARED-999')").run();
+    db.prepare("DELETE FROM devices WHERE device_id IN ('ESP32-SAME-1', 'ESP32-CM-SHARED-999') OR device_id LIKE 'ESP32-%-SHARED-999'").run();
+
+    const firstSameCow = await fetch(`${BASE_URL}/api/cows`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Cookie': ownerCookie, 'Origin': BASE_URL },
+      body: JSON.stringify({ tagNumber: 'SAME-1', name: 'أولى', deviceId: 'ESP32-SAME-1' })
+    });
+    assert(firstSameCow.status === 201, 'تسجيل بقرة أولى بطوق ESP32-SAME-1 ينجح (201)');
+
+    const sameFarmHijack = await fetch(`${BASE_URL}/api/cows`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Cookie': ownerCookie, 'Origin': BASE_URL },
+      body: JSON.stringify({ tagNumber: 'SAME-2', name: 'ثانية', deviceId: 'ESP32-SAME-1' })
+    });
+    assert(sameFarmHijack.status === 409, 'منع اختطاف طوق مرتبط ببقرة أخرى داخل نفس المزرعة (409)');
+
+    // 12.3 Multi-tenant tag_number isolation: same tagNumber allowed in two separate farms
+    const sharedAlpha = await fetch(`${BASE_URL}/api/cows`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Cookie': ownerCookie, 'Origin': BASE_URL },
+      body: JSON.stringify({ tagNumber: 'SHARED-999', name: 'بقرة ألفا' })
+    });
+    const sharedBeta = await fetch(`${BASE_URL}/api/cows`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Cookie': betaOwnerCookie, 'Origin': BASE_URL },
+      body: JSON.stringify({ tagNumber: 'SHARED-999', name: 'بقرة بيتا' })
+    });
+    assert(sharedAlpha.status === 201 && sharedBeta.status === 201, 'السماح بتكرار نفس رقم القرط في مزرعتين مختلفتين دون تعارض أو تسريب');
+
+    // 12.4 Atomic accept-invitation single-use check
+    const invCreateRes = await fetch(`${BASE_URL}/api/auth/farms/farm-alpha/invitations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Cookie': ownerCookie, 'Origin': BASE_URL },
+      body: JSON.stringify({ email: 'atomic-invitee@alpha.com', role: 'farmer' })
+    });
+    const invCreateJson = await invCreateRes.json();
+    assert(invCreateRes.status === 201 && Boolean(invCreateJson.token), 'إنشاء دعوة لاختبار الذرية');
+
+    const [accept1, accept2] = await Promise.all([
+      fetch(`${BASE_URL}/api/auth/accept-invitation`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Origin': BASE_URL },
+        body: JSON.stringify({ token: invCreateJson.token, name: 'عضو جديد', password: 'StrongPassword#2026' })
+      }),
+      fetch(`${BASE_URL}/api/auth/accept-invitation`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Origin': BASE_URL },
+        body: JSON.stringify({ token: invCreateJson.token, name: 'عضو جديد', password: 'StrongPassword#2026' })
+      })
+    ]);
+    const statuses = [accept1.status, accept2.status].sort();
+    assert(statuses[0] === 200 && (statuses[1] === 400 || statuses[1] === 409), 'قبول الدعوة ذري ويمنع استخدام الرمز مرتين بالتوازي');
+
+    db.prepare("DELETE FROM memberships WHERE user_id IN (SELECT id FROM users WHERE email = 'atomic-invitee@alpha.com')").run();
+    db.prepare("DELETE FROM invitations WHERE email = 'atomic-invitee@alpha.com'").run();
+    db.prepare("DELETE FROM users WHERE email = 'atomic-invitee@alpha.com'").run();
+    db.prepare("DELETE FROM cows WHERE tag_number IN ('SAME-1', 'SAME-2', 'SHARED-999')").run();
+    db.prepare("DELETE FROM devices WHERE device_id IN ('ESP32-SAME-1', 'ESP32-CM-SHARED-999') OR device_id LIKE 'ESP32-%-SHARED-999'").run();
 
   } finally {
     server.close();

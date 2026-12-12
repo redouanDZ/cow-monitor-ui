@@ -18,6 +18,9 @@ export function createInseminationRouter(broadcast) {
     try {
       const farmId = req.farmId || 'farm-default';
       const { cowId } = req.query;
+      if (cowId !== undefined && typeof cowId !== 'string') {
+        return res.status(400).json({ success: false, error: 'معرّف البقرة غير صالح' });
+      }
 
       let where = 'WHERE io.farm_id = ?';
       const params = [farmId];
@@ -137,34 +140,45 @@ export function createInseminationRouter(broadcast) {
 
       const { pregnancyConfirmed, notes } = req.body || {};
 
-      let validPreg = null;
-      if (pregnancyConfirmed === 1 || pregnancyConfirmed === true || pregnancyConfirmed === '1') {
+      let validPreg;
+      let confirmedAt;
+      if (pregnancyConfirmed === undefined) {
+        validPreg = record.pregnancy_confirmed;
+        confirmedAt = record.confirmed_at;
+      } else if (pregnancyConfirmed === 1 || pregnancyConfirmed === true || pregnancyConfirmed === '1') {
         validPreg = 1;
+        confirmedAt = new Date().toISOString();
       } else if (pregnancyConfirmed === 0 || pregnancyConfirmed === false || pregnancyConfirmed === '0') {
         validPreg = 0;
-      } else if (pregnancyConfirmed === null || pregnancyConfirmed === undefined) {
+        confirmedAt = new Date().toISOString();
+      } else if (pregnancyConfirmed === null) {
         validPreg = null;
+        confirmedAt = null;
       } else {
         return res.status(400).json({ success: false, error: 'قيمة حالة الحمل يجب أن تكون 1 (حامل) أو 0 (غير حامل)' });
       }
 
-      const confirmedAt = validPreg !== null ? new Date().toISOString() : null;
-      const updatedNotes = notes !== undefined ? (notes ? String(notes).trim() : null) : record.notes;
-
-      db.prepare(`
-        UPDATE insemination_outcomes
-        SET pregnancy_confirmed = ?, confirmed_at = ?, notes = ?
-        WHERE id = ? AND farm_id = ?
-      `).run(validPreg, confirmedAt, updatedNotes, req.params.id, farmId);
-
-      // If pregnant, update cow status to pregnant
-      if (validPreg === 1) {
-        db.prepare(`
-          UPDATE cows
-          SET status = 'pregnant', status_label = 'حامل (مؤكد مخبرياً)'
-          WHERE id = ? AND farm_id = ?
-        `).run(record.cow_id, farmId);
+      if (notes !== undefined && notes !== null && typeof notes !== 'string') {
+        return res.status(400).json({ success: false, error: 'الملاحظات يجب أن تكون نصية' });
       }
+      const updatedNotes = notes !== undefined ? (notes ? notes.trim().slice(0, 1000) : null) : record.notes;
+
+      db.transaction(() => {
+        db.prepare(`
+          UPDATE insemination_outcomes
+          SET pregnancy_confirmed = ?, confirmed_at = ?, notes = ?
+          WHERE id = ? AND farm_id = ?
+        `).run(validPreg, confirmedAt, updatedNotes, req.params.id, farmId);
+
+        // If pregnant, update cow status to pregnant
+        if (validPreg === 1) {
+          db.prepare(`
+            UPDATE cows
+            SET status = 'pregnant', status_label = 'عشار مؤكد'
+            WHERE id = ? AND farm_id = ?
+          `).run(record.cow_id, farmId);
+        }
+      })();
 
       const updated = {
         id: Number(req.params.id),

@@ -18,14 +18,24 @@ export function processCowTelemetry({
   _recordedAt,
   targetFarmId,
   broadcast,
+  deferBroadcast = false,
   networkMode = 'Wi-Fi'
 }) {
   if (!cow) {
     return {
       cowAssigned: false,
-      triggeredAlert: null
+      triggeredAlert: null,
+      pendingBroadcasts: []
     };
   }
+  const pendingBroadcasts = [];
+  const emitOrQueue = (payload, farmId) => {
+    if (deferBroadcast) {
+      pendingBroadcasts.push({ payload, farmId });
+    } else if (broadcast) {
+      broadcast(payload, farmId);
+    }
+  };
 
   // 1. Fetch farm settings & versioned rule configurations (Production + Shadow Mode)
   const settings = db.prepare('SELECT * FROM farm_settings WHERE farm_id = ?').get(targetFarmId) || {
@@ -68,7 +78,7 @@ export function processCowTelemetry({
   let newStatus = cow.status;
   let newStatusLabel = cow.status_label;
   let estrusProb = cow.estrus_probability;
-  let healthScore = cow.health_score || 95;
+  let healthScore = cow.health_score ?? 95;
   let triggeredAlert = null;
   let hasProductionFever = false;
   let hasProductionEstrus = false;
@@ -77,9 +87,9 @@ export function processCowTelemetry({
   for (const rule of activeRules) {
     const isShadow = Boolean(rule.is_shadow);
     const ruleVer = rule.version || (isShadow ? 'v3.0-shadow-experimental' : 'v2.4-production');
-    const feverThresh = rule.fever_threshold || settings.fever_threshold || 39.3;
-    const estrusActMin = rule.estrus_activity_min || 210;
-    const batThresh = rule.battery_warning_threshold || 15;
+    const feverThresh = rule.fever_threshold ?? settings.fever_threshold ?? 39.3;
+    const estrusActMin = rule.estrus_activity_min ?? 210;
+    const batThresh = rule.battery_warning_threshold ?? 15;
 
     // Rule A: Fever / Illness detection
     if (tempVal !== null && tempVal >= feverThresh) {
@@ -143,8 +153,8 @@ export function processCowTelemetry({
 
         if (!isShadow) {
           triggeredAlert = createdAlertObj;
-        } else if (broadcast) {
-          broadcast({ event: 'NEW_SHADOW_ALERT', data: createdAlertObj }, targetFarmId);
+        } else {
+          emitOrQueue({ event: 'NEW_SHADOW_ALERT', data: createdAlertObj }, targetFarmId);
         }
       }
     }
@@ -154,7 +164,7 @@ export function processCowTelemetry({
       const calcProb = Math.min(98, Math.round((actVal / 240) * 90));
       if (!isShadow) {
         hasProductionEstrus = true;
-        if (!hasProductionFever) {
+        if (!hasProductionFever && cow.status !== 'pregnant' && cow.status !== 'dry') {
           newStatus = 'estrus';
           newStatusLabel = 'فترة شبق (جاهزة للتلقيح)';
         }
@@ -215,8 +225,8 @@ export function processCowTelemetry({
 
         if (!isShadow) {
           if (!triggeredAlert) triggeredAlert = createdAlertObj;
-        } else if (broadcast) {
-          broadcast({ event: 'NEW_SHADOW_ALERT', data: createdAlertObj }, targetFarmId);
+        } else {
+          emitOrQueue({ event: 'NEW_SHADOW_ALERT', data: createdAlertObj }, targetFarmId);
         }
       }
     }
@@ -311,38 +321,37 @@ export function processCowTelemetry({
     cow.id, targetFarmId
   );
 
-  // 6. Broadcast Real-Time updates scoped to target farm
-  if (broadcast) {
-    broadcast({
-      event: 'TELEMETRY_UPDATE',
-      data: {
-        cowId: cow.id,
-        tagNumber: cow.tag_number,
-        temperature: tempVal !== null ? tempVal : cow.temperature,
-        rumination: rumVal !== null ? rumVal : cow.rumination,
-        activityIndex: actVal !== null ? actVal : cow.activity_index,
-        battery: batVal !== null ? batVal : cow.collar_battery,
-        rssi: rssiVal !== null ? rssiVal : cow.signal_rssi,
-        status: newStatus,
-        statusLabel: newStatusLabel,
-        healthScore,
-        estrusProbability: estrusProb,
-        networkMode,
-        lastCheck: `الآن (${networkMode})`
-      }
-    }, targetFarmId);
-
-    if (triggeredAlert) {
-      broadcast({
-        event: 'NEW_ALERT',
-        data: triggeredAlert
-      }, targetFarmId);
+  // 6. Broadcast (or queue until transaction commits) scoped to target farm
+  emitOrQueue({
+    event: 'TELEMETRY_UPDATE',
+    data: {
+      cowId: cow.id,
+      tagNumber: cow.tag_number,
+      temperature: tempVal !== null ? tempVal : cow.temperature,
+      rumination: rumVal !== null ? rumVal : cow.rumination,
+      activityIndex: actVal !== null ? actVal : cow.activity_index,
+      battery: batVal !== null ? batVal : cow.collar_battery,
+      rssi: rssiVal !== null ? rssiVal : cow.signal_rssi,
+      status: newStatus,
+      statusLabel: newStatusLabel,
+      healthScore,
+      estrusProbability: estrusProb,
+      networkMode,
+      lastCheck: `الآن (${networkMode})`
     }
+  }, targetFarmId);
+
+  if (triggeredAlert) {
+    emitOrQueue({
+      event: 'NEW_ALERT',
+      data: triggeredAlert
+    }, targetFarmId);
   }
 
   return {
     cowAssigned: true,
     triggeredAlert,
+    pendingBroadcasts,
     newStatus,
     newStatusLabel,
     healthScore,

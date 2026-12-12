@@ -728,6 +728,104 @@ async function runSecurityTests() {
     }
   });
 
+  // Test 16: Query-string ?x=lora-ingest must NOT enable LORA_GATEWAY_SECRET on /ingest
+  await testCase('16. Query-string lora-ingest on /ingest does NOT accept LORA_GATEWAY_SECRET (must be 401)', async () => {
+    const deviceId = 'ESP32-CM-9A4B';
+    const ts = new Date().toISOString();
+    const gwSecret = process.env.LORA_GATEWAY_SECRET || MASTER_SECRET;
+    const sig = computeCanonicalHMAC(deviceId, ts, 38.6, 110, 480, 95, -60, gwSecret);
+
+    await new Promise(r => setTimeout(r, 1600));
+    const res = await fetch(`${API_ENDPOINT}?x=lora-ingest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Signature': sig },
+      body: JSON.stringify({
+        deviceId,
+        temperature: 38.6,
+        activityIndex: 110,
+        ruminationMinutes: 480,
+        battery: 95,
+        rssi: -60,
+        timestamp: ts
+      })
+    });
+    if (res.status !== 401) {
+      throw new Error(`Expected 401 when using LORA_GATEWAY_SECRET via query param on /ingest, got ${res.status}`);
+    }
+  });
+
+  // Test 17: Uppercase hex signature replay is blocked by duplicatePacketCache (409)
+  await testCase('17. Uppercase hex X-Signature cannot bypass duplicate packet replay cache (must be 409)', async () => {
+    const deviceId = 'ESP32-CM-9A4B';
+    const ownKey = db.prepare('SELECT secret_key FROM devices WHERE device_id = ?').get(deviceId).secret_key;
+    const ts = new Date().toISOString();
+    const sigLower = computeCanonicalHMAC(deviceId, ts, 38.6, 110, 480, 95, -60, ownKey);
+    const sigUpper = sigLower.toUpperCase();
+
+    const body = JSON.stringify({
+      deviceId,
+      temperature: 38.6,
+      activityIndex: 110,
+      ruminationMinutes: 480,
+      battery: 95,
+      rssi: -60,
+      timestamp: ts
+    });
+
+    await new Promise(r => setTimeout(r, 1600));
+    const r1 = await fetch(API_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Signature': sigLower },
+      body
+    });
+    if (r1.status !== 200) throw new Error(`Expected 200 on first pulse, got ${r1.status}`);
+
+    await new Promise(r => setTimeout(r, 1600));
+    const r2 = await fetch(API_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Signature': sigUpper },
+      body
+    });
+    if (r2.status !== 409) {
+      throw new Error(`Expected 409 Conflict for uppercase hex signature replay, got ${r2.status}`);
+    }
+  });
+
+  // Test 18: Biometric 422 failure must NOT advance devices.last_seq
+  await testCase('18. Rejected 422 biometric packet does NOT advance devices.last_seq', async () => {
+    const deviceId = 'ESP32-SEQ-01';
+    const rowBefore = db.prepare('SELECT secret_key, last_seq, last_boot_id FROM devices WHERE device_id = ?').get(deviceId);
+    const nextSeq = (rowBefore.last_seq || 0) + 1;
+    const bootId = rowBefore.last_boot_id || 'boot-beta-2';
+    const ts = new Date().toISOString();
+    const badSig = crypto.createHmac('sha256', rowBefore.secret_key)
+      .update(`${deviceId}:${ts}:88.5:110:480:95:-60:${nextSeq}:${bootId}`)
+      .digest('hex');
+
+    await new Promise(r => setTimeout(r, 1600));
+    const rBad = await fetch(API_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Signature': badSig },
+      body: JSON.stringify({
+        deviceId,
+        temperature: 88.5,
+        activityIndex: 110,
+        ruminationMinutes: 480,
+        battery: 95,
+        rssi: -60,
+        timestamp: ts,
+        seq: nextSeq,
+        bootId
+      })
+    });
+    if (rBad.status !== 422) throw new Error(`Expected 422 for 88.5C, got ${rBad.status}`);
+
+    const rowAfter = db.prepare('SELECT last_seq FROM devices WHERE device_id = ?').get(deviceId);
+    if (rowAfter.last_seq !== rowBefore.last_seq) {
+      throw new Error(`last_seq mutated on 422 failure: ${rowBefore.last_seq} -> ${rowAfter.last_seq}`);
+    }
+  });
+
   if (testServer) {
     testServer.close();
   }

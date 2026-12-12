@@ -153,13 +153,21 @@ export function createAuthRouter(onLogout = null) {
         WHERE id = ?
       `).run(user.id);
 
-      // استخراج عضوية المزرعة الافتراضية
+      // استخراج عضوية المزرعة الافتراضية بترتيب ثابت
       const memberships = db.prepare(`
         SELECT m.farm_id, m.role, f.name as farm_name, f.location as farm_location
         FROM memberships m
         JOIN farms f ON m.farm_id = f.id
         WHERE m.user_id = ?
+        ORDER BY m.rowid ASC
       `).all(user.id);
+
+      if (!user.is_system_admin && memberships.length === 0) {
+        return res.status(403).json({
+          success: false,
+          error: 'لا توجد مزرعة نشطة مرتبطة بهذا الحساب. يرجى التواصل مع مالك المزرعة'
+        });
+      }
 
       let activeFarmId = memberships[0]?.farm_id || 'farm-default';
       let activeRole = memberships[0]?.role || (user.is_system_admin ? 'owner' : 'farmer');
@@ -295,6 +303,10 @@ export function createAuthRouter(onLogout = null) {
 
       logAudit(req.user.id, farmId, 'SWITCH_FARM', 'farm', farmId, { newFarm: farm.name }, req.ip);
 
+      if (typeof onLogout === 'function') {
+        try { onLogout({ type: 'switch-farm', sessionId: req.session.id, userId: req.user.id, farmId }); } catch {}
+      }
+
       return res.json({
         success: true,
         activeFarmId: farmId,
@@ -313,7 +325,7 @@ export function createAuthRouter(onLogout = null) {
     try {
       const { currentPassword, newPassword } = req.body || {};
 
-      if (!currentPassword || !newPassword) {
+      if (!currentPassword || !newPassword || typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
         return res.status(400).json({ success: false, error: 'كلمة المرور الحالية والجديدة مطلوبتان' });
       }
 
@@ -334,6 +346,10 @@ export function createAuthRouter(onLogout = null) {
 
       // إلغاء كافة الجلسات الأخرى عدا الجلسة الحالية
       db.prepare('UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND id != ?').run(user.id, req.session.id);
+
+      if (typeof onLogout === 'function') {
+        try { onLogout({ type: 'change-password', sessionId: req.session.id, userId: user.id }); } catch {}
+      }
 
       logAudit(user.id, req.session.active_farm_id, 'PASSWORD_CHANGED', 'user', user.id, null, req.ip);
 
@@ -470,38 +486,57 @@ export function createAuthRouter(onLogout = null) {
         return res.status(400).json({ success: false, error: 'رابط الدعوة غير صالح أو منتهي الصلاحية' });
       }
 
-      let userId;
-      const existingUser = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(invite.email);
+      const existingUser = db.prepare('SELECT id, is_active FROM users WHERE email = ? COLLATE NOCASE').get(invite.email);
+      let newPasswordHash = null;
+      let cleanName = null;
 
       if (existingUser) {
-        userId = existingUser.id;
+        if (!existingUser.is_active) {
+          return res.status(403).json({ success: false, error: 'هذا الحساب معطل ولا يمكن تفعيل الدعوة له' });
+        }
       } else {
-        if (!name || typeof name !== 'string' || !name.trim() || !password || typeof password !== 'string') {
+        if (!name || typeof name !== 'string' || !name.trim() || name.trim().length > 100 || !password || typeof password !== 'string') {
           return res.status(400).json({ success: false, error: 'الاسم وكلمة المرور مطلوبان لإنشاء الحساب الجديد' });
         }
         const strength = validatePasswordStrength(password);
         if (!strength.valid) {
           return res.status(400).json({ success: false, error: strength.error });
         }
-
-        const passwordHash = await hashPassword(password);
-        userId = `usr-${crypto.randomUUID()}`;
-
-        db.prepare(`
-          INSERT INTO users (id, email, name, password_hash)
-          VALUES (?, ?, ?, ?)
-        `).run(userId, invite.email, name.trim(), passwordHash);
+        cleanName = name.trim();
+        newPasswordHash = await hashPassword(password);
       }
 
-      // إضافة العضوية في المزرعة
-      db.prepare(`
-        INSERT INTO memberships (user_id, farm_id, role)
-        VALUES (?, ?, ?)
-        ON CONFLICT(user_id, farm_id) DO UPDATE SET role = excluded.role
-      `).run(userId, invite.farm_id, invite.role);
+      let userId = existingUser ? existingUser.id : `usr-${crypto.randomUUID()}`;
+      let conflictRace = false;
 
-      // وسم الدعوة بأنها قُبلت
-      db.prepare('UPDATE invitations SET accepted_at = CURRENT_TIMESTAMP WHERE id = ?').run(invite.id);
+      db.transaction(() => {
+        // وسم الدعوة ذرياً لمنع قبولها مرتين بالتوازي
+        const markRes = db.prepare(
+          'UPDATE invitations SET accepted_at = CURRENT_TIMESTAMP WHERE id = ? AND accepted_at IS NULL'
+        ).run(invite.id);
+        if (markRes.changes !== 1) {
+          conflictRace = true;
+          return;
+        }
+
+        if (!existingUser) {
+          db.prepare(`
+            INSERT INTO users (id, email, name, password_hash)
+            VALUES (?, ?, ?, ?)
+          `).run(userId, invite.email, cleanName, newPasswordHash);
+        }
+
+        // إضافة العضوية في المزرعة
+        db.prepare(`
+          INSERT INTO memberships (user_id, farm_id, role)
+          VALUES (?, ?, ?)
+          ON CONFLICT(user_id, farm_id) DO UPDATE SET role = excluded.role
+        `).run(userId, invite.farm_id, invite.role);
+      })();
+
+      if (conflictRace) {
+        return res.status(409).json({ success: false, error: 'تم قبول رابط الدعوة مسبقاً' });
+      }
 
       logAudit(userId, invite.farm_id, 'ACCEPT_INVITATION', 'membership', `${userId}:${invite.farm_id}`, { role: invite.role }, req.ip);
 
@@ -517,8 +552,12 @@ export function createAuthRouter(onLogout = null) {
   // 9b. POST /api/auth/reset-password - إعادة تعيين كلمة المرور عبر رمز صالح لمرة واحدة
   router.post('/reset-password', async (req, res) => {
     try {
+      const clientIp = req.ip || req.connection?.remoteAddress || 'unknown';
+      if (!checkLoginRateLimit(`reset:${clientIp}`)) {
+        return res.status(429).json({ success: false, error: 'محاولات كثيرة جداً، يرجى الانتظار دقيقة' });
+      }
       const { token, newPassword } = req.body || {};
-      if (!token || typeof token !== 'string' || !newPassword || typeof newPassword !== 'string') {
+      if (!token || typeof token !== 'string' || token.length > 256 || !newPassword || typeof newPassword !== 'string') {
         return res.status(400).json({ success: false, error: 'رمز إعادة التعيين وكلمة المرور الجديدة مطلوبان' });
       }
 

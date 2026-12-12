@@ -125,7 +125,7 @@ export function initDatabase() {
     -- Cows Table
     CREATE TABLE IF NOT EXISTS cows (
       id TEXT PRIMARY KEY,
-      tag_number TEXT UNIQUE NOT NULL,
+      tag_number TEXT NOT NULL,
       name TEXT NOT NULL,
       breed TEXT NOT NULL,
       barn_group TEXT NOT NULL,
@@ -145,7 +145,9 @@ export function initDatabase() {
       estrus_probability INTEGER DEFAULT 5,
       last_check TEXT DEFAULT 'الآن',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      farm_id TEXT DEFAULT 'farm-default',
+      UNIQUE(farm_id, tag_number)
     );
 
     -- IoT Devices (ESP32 Collars Fleet)
@@ -399,11 +401,6 @@ export function initDatabase() {
     }
   }
 
-  // Ensure shadow index on alerts
-  try {
-    db.prepare('CREATE INDEX IF NOT EXISTS idx_alerts_shadow ON alerts(farm_id, is_shadow)').run();
-  } catch {}
-
   // Multi-Tenant Migration: Add farm_id to all relevant domain tables and backfill to default farm
   const tablesForFarmId = [
     'cows',
@@ -453,6 +450,81 @@ export function initDatabase() {
     } catch {
       // ignore
     }
+  }
+
+  // Ensure shadow index on alerts (now that farm_id and is_shadow both exist)
+  try {
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_alerts_shadow ON alerts(farm_id, is_shadow)').run();
+  } catch {}
+
+  // Migrate legacy cows global UNIQUE(tag_number) to per-farm UNIQUE(farm_id, tag_number)
+  try {
+    const cowsDef = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='cows'").get();
+    if (cowsDef && cowsDef.sql && !cowsDef.sql.includes('UNIQUE(farm_id, tag_number)')) {
+      db.pragma('foreign_keys = OFF');
+      try {
+        db.transaction(() => {
+          db.prepare('DROP TABLE IF EXISTS cows_new').run();
+          db.prepare(`
+            CREATE TABLE cows_new (
+              id TEXT PRIMARY KEY,
+              tag_number TEXT NOT NULL,
+              name TEXT NOT NULL,
+              breed TEXT NOT NULL,
+              barn_group TEXT NOT NULL,
+              status TEXT NOT NULL DEFAULT 'lactating',
+              status_label TEXT NOT NULL,
+              birth_date TEXT,
+              lactation_number INTEGER DEFAULT 1,
+              days_in_milk INTEGER DEFAULT 0,
+              daily_milk_yield REAL DEFAULT 0,
+              device_id TEXT,
+              collar_battery INTEGER DEFAULT 100,
+              signal_rssi INTEGER DEFAULT -60,
+              temperature REAL DEFAULT 38.5,
+              rumination INTEGER DEFAULT 450,
+              activity_index INTEGER DEFAULT 100,
+              health_score INTEGER DEFAULT 95,
+              estrus_probability INTEGER DEFAULT 5,
+              last_check TEXT DEFAULT 'الآن',
+              created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+              updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+              calving_risk TEXT DEFAULT 'none',
+              lameness_score INTEGER DEFAULT 10,
+              insemination_window_hours INTEGER DEFAULT 0,
+              last_ai_analysis DATETIME DEFAULT CURRENT_TIMESTAMP,
+              farm_id TEXT DEFAULT 'farm-default',
+              UNIQUE(farm_id, tag_number)
+            )
+          `).run();
+          db.prepare(`
+            INSERT INTO cows_new (
+              id, tag_number, name, breed, barn_group, status, status_label,
+              birth_date, lactation_number, days_in_milk, daily_milk_yield,
+              device_id, collar_battery, signal_rssi, temperature, rumination,
+              activity_index, health_score, estrus_probability, last_check,
+              created_at, updated_at, calving_risk, lameness_score,
+              insemination_window_hours, last_ai_analysis, farm_id
+            )
+            SELECT
+              id, tag_number, name, breed, barn_group, status, status_label,
+              birth_date, lactation_number, days_in_milk, daily_milk_yield,
+              device_id, collar_battery, signal_rssi, temperature, rumination,
+              activity_index, health_score, estrus_probability, last_check,
+              created_at, updated_at, calving_risk, lameness_score,
+              insemination_window_hours, last_ai_analysis, COALESCE(farm_id, 'farm-default')
+            FROM cows
+          `).run();
+          db.prepare('DROP TABLE cows').run();
+          db.prepare('ALTER TABLE cows_new RENAME TO cows').run();
+          db.prepare('CREATE INDEX IF NOT EXISTS idx_cows_farm_id ON cows(farm_id)').run();
+        })();
+      } finally {
+        db.pragma('foreign_keys = ON');
+      }
+    }
+  } catch (err) {
+    console.warn('cows migration note:', err.message);
   }
 
   // Remove legacy CHECK (id = 1) constraint from farm_settings if present
@@ -507,31 +579,43 @@ export function initDatabase() {
     const cowIdCol = telemetryInfo.find(c => c.name === 'cow_id');
     if (cowIdCol && cowIdCol.notnull === 1) {
       db.pragma('foreign_keys = OFF');
-      db.exec(`
-        CREATE TABLE telemetry_records_new (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          cow_id TEXT,
-          device_id TEXT NOT NULL,
-          temperature REAL NOT NULL,
-          rumination INTEGER,
-          activity_index INTEGER,
-          battery INTEGER,
-          rssi INTEGER,
-          recorded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-          farm_id TEXT DEFAULT 'farm-default',
-          FOREIGN KEY (cow_id) REFERENCES cows(id) ON DELETE SET NULL,
-          FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE
-        );
-        INSERT INTO telemetry_records_new (id, cow_id, device_id, temperature, rumination, activity_index, battery, rssi, recorded_at, farm_id)
-        SELECT id, cow_id, device_id, temperature, rumination, activity_index, battery, rssi, recorded_at, COALESCE(farm_id, 'farm-default')
-        FROM telemetry_records;
-        DROP TABLE telemetry_records;
-        ALTER TABLE telemetry_records_new RENAME TO telemetry_records;
-        CREATE INDEX IF NOT EXISTS idx_telemetry_cow_time ON telemetry_records(cow_id, recorded_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_telemetry_device_time ON telemetry_records(device_id, recorded_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_telemetry_farm ON telemetry_records(farm_id, recorded_at DESC);
-      `);
-      db.pragma('foreign_keys = ON');
+      try {
+        db.exec(`
+          CREATE TABLE telemetry_records_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            cow_id TEXT,
+            device_id TEXT NOT NULL,
+            temperature REAL NOT NULL,
+            rumination INTEGER,
+            activity_index INTEGER,
+            battery INTEGER,
+            rssi INTEGER,
+            recorded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            farm_id TEXT DEFAULT 'farm-default',
+            firmware_version TEXT DEFAULT 'v1.4.2-lora',
+            raw_payload TEXT,
+            seq INTEGER,
+            FOREIGN KEY (cow_id) REFERENCES cows(id) ON DELETE SET NULL,
+            FOREIGN KEY (farm_id) REFERENCES farms(id) ON DELETE CASCADE
+          );
+          INSERT INTO telemetry_records_new (
+            id, cow_id, device_id, temperature, rumination, activity_index,
+            battery, rssi, recorded_at, farm_id, firmware_version, raw_payload, seq
+          )
+          SELECT
+            id, cow_id, device_id, temperature, rumination, activity_index,
+            battery, rssi, recorded_at, COALESCE(farm_id, 'farm-default'),
+            firmware_version, raw_payload, seq
+          FROM telemetry_records;
+          DROP TABLE telemetry_records;
+          ALTER TABLE telemetry_records_new RENAME TO telemetry_records;
+          CREATE INDEX IF NOT EXISTS idx_telemetry_cow_time ON telemetry_records(cow_id, recorded_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_telemetry_device_time ON telemetry_records(device_id, recorded_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_telemetry_farm ON telemetry_records(farm_id, recorded_at DESC);
+        `);
+      } finally {
+        db.pragma('foreign_keys = ON');
+      }
     }
   } catch (err) {
     console.error('telemetry_records migration notice:', err.message);

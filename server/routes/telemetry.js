@@ -11,10 +11,17 @@ const router = express.Router();
 // Helper function to decode ultra-compact 12-byte LoRa binary payloads
 export function decodeLoRaBinaryPayload(payloadStr) {
   let buf;
-  const cleanStr = String(payloadStr).trim();
-  if (/^[0-9a-fA-F]+$/.test(cleanStr)) {
+  const cleanStr = String(payloadStr ?? '').trim();
+  if (!cleanStr) {
+    throw new Error('حزمة LoRa فارغة');
+  }
+  const isHexPayload = /^[0-9a-fA-F]+$/.test(cleanStr) && cleanStr.length % 2 === 0 && cleanStr.length >= 24 && !cleanStr.endsWith('=');
+  if (isHexPayload) {
     buf = Buffer.from(cleanStr, 'hex');
   } else {
+    if (!/^[A-Za-z0-9+/=]+$/.test(cleanStr)) {
+      throw new Error('حزمة LoRa تحتوي على محارف غير صالحة');
+    }
     buf = Buffer.from(cleanStr, 'base64');
   }
 
@@ -47,7 +54,11 @@ export function decodeLoRaBinaryPayload(payloadStr) {
  */
 export function preprocessLoRaPayload(req, res, next) {
   try {
-    if (req.body && (req.body.payload_hex || req.body.data || req.body.uplink_message?.frm_payload)) {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      req.body = {};
+    }
+    const hasBinaryPayload = Boolean(req.body.payload_hex || req.body.data || req.body.uplink_message?.frm_payload);
+    if (hasBinaryPayload) {
       const rawPayload = req.body.payload_hex || req.body.data || req.body.uplink_message.frm_payload;
       const decoded = decodeLoRaBinaryPayload(rawPayload);
       req.body.deviceId = decoded.deviceId;
@@ -58,10 +69,9 @@ export function preprocessLoRaPayload(req, res, next) {
       req.body.flags = decoded.flags;
       req.body.rssi = req.body.rssi !== undefined ? req.body.rssi : (req.body.uplink_message?.rx_metadata?.[0]?.rssi ?? -75);
       req.body.gatewayProtocol = 'LoRaWAN-Binary-12B';
-    }
-
-    if (!req.body.timestamp) {
-      req.body.timestamp = new Date().toISOString();
+      if (!req.body.timestamp) {
+        req.body.timestamp = new Date().toISOString();
+      }
     }
     next();
   } catch (err) {
@@ -123,17 +133,17 @@ export function createTelemetryRouter(broadcast) {
         // 2. Upsert device status in fleet
         db.prepare(`
           INSERT INTO devices (id, device_id, battery_level, signal_rssi, status, last_seen, cow_id, firmware_version, farm_id)
-          VALUES (?, ?, ?, ?, 'online', ?, ?, 'v2.0-lora', ?)
+          VALUES (?, ?, ?, ?, 'online', ?, ?, ?, ?)
           ON CONFLICT(device_id) DO UPDATE SET
             battery_level = COALESCE(excluded.battery_level, devices.battery_level),
             signal_rssi = COALESCE(excluded.signal_rssi, devices.signal_rssi),
             status = 'online',
             last_seen = excluded.last_seen,
-            farm_id = excluded.farm_id,
-            firmware_version = 'v2.0-lora'
-        `).run(`dev-${deviceId}`, deviceId, batVal, rssiVal, recordedAt, cow ? cow.id : null, targetFarmId);
+            farm_id = COALESCE(devices.farm_id, excluded.farm_id),
+            firmware_version = excluded.firmware_version
+        `).run(`dev-${deviceId}`, deviceId, batVal, rssiVal, recordedAt, cow ? cow.id : null, fwVersion, targetFarmId);
 
-        // 3. Process rules engine & trigger alerts
+        // 3. Process rules engine (defer WS broadcast until transaction commits)
         return processCowTelemetry({
           cow,
           deviceId,
@@ -145,11 +155,17 @@ export function createTelemetryRouter(broadcast) {
           recordedAt,
           targetFarmId,
           broadcast,
+          deferBroadcast: true,
           networkMode: gatewayProtocol
         });
       });
 
       const processed = loraTransaction();
+      if (broadcast && processed?.pendingBroadcasts?.length) {
+        for (const evt of processed.pendingBroadcasts) {
+          broadcast(evt.payload, evt.farmId);
+        }
+      }
 
       return res.status(200).json({
         success: true,
@@ -222,17 +238,18 @@ export function createTelemetryRouter(broadcast) {
 
         // 2. Upsert device status in fleet
         db.prepare(`
-          INSERT INTO devices (id, device_id, battery_level, signal_rssi, status, last_seen, cow_id, farm_id)
-          VALUES (?, ?, ?, ?, 'online', ?, ?, ?)
+          INSERT INTO devices (id, device_id, battery_level, signal_rssi, status, last_seen, cow_id, firmware_version, farm_id)
+          VALUES (?, ?, ?, ?, 'online', ?, ?, ?, ?)
           ON CONFLICT(device_id) DO UPDATE SET
             battery_level = COALESCE(excluded.battery_level, devices.battery_level),
             signal_rssi = COALESCE(excluded.signal_rssi, devices.signal_rssi),
             status = 'online',
-            farm_id = excluded.farm_id,
+            farm_id = COALESCE(devices.farm_id, excluded.farm_id),
+            firmware_version = COALESCE(excluded.firmware_version, devices.firmware_version),
             last_seen = excluded.last_seen
-        `).run(`dev-${deviceId}`, deviceId, batVal, rssiVal, recordedAt, cow ? cow.id : null, targetFarmId);
+        `).run(`dev-${deviceId}`, deviceId, batVal, rssiVal, recordedAt, cow ? cow.id : null, fwVersion, targetFarmId);
 
-        // 3. Process Smart Veterinary Rules Engine & Broadcast
+        // 3. Process Smart Veterinary Rules Engine (defer WS broadcast until commit)
         return processCowTelemetry({
           cow,
           deviceId,
@@ -244,11 +261,17 @@ export function createTelemetryRouter(broadcast) {
           recordedAt,
           targetFarmId,
           broadcast,
+          deferBroadcast: true,
           networkMode: 'Wi-Fi'
         });
       });
 
       const processed = ingestTransaction();
+      if (broadcast && processed?.pendingBroadcasts?.length) {
+        for (const evt of processed.pendingBroadcasts) {
+          broadcast(evt.payload, evt.farmId);
+        }
+      }
 
       return res.status(200).json({
         success: true,
@@ -293,8 +316,8 @@ export function createTelemetryRouter(broadcast) {
           recorded_at as time
         FROM telemetry_records
         WHERE cow_id = ? AND farm_id = ?
-          AND recorded_at >= datetime('now', '-' || ? || ' hours')
-        ORDER BY recorded_at ASC
+          AND datetime(recorded_at) >= datetime('now', '-' || ? || ' hours')
+        ORDER BY datetime(recorded_at) ASC
         LIMIT 500
       `).all(cow.id, farmId, hours);
 

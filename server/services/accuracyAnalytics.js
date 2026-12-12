@@ -6,6 +6,24 @@
  */
 
 import db from '../database.js';
+import { parseUtcTimestampMs } from '../middleware/auth.js';
+
+function appendDateFilter(col, fromDate, toDate, params) {
+  let sql = '';
+  if (fromDate) {
+    sql += ` AND datetime(${col}) >= datetime(?)`;
+    params.push(fromDate);
+  }
+  if (toDate) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+      sql += ` AND datetime(${col}) < datetime(?, '+1 day')`;
+    } else {
+      sql += ` AND datetime(${col}) <= datetime(?)`;
+    }
+    params.push(toDate);
+  }
+  return sql;
+}
 
 /**
  * حساب فاصل ثقة ويلسون (Wilson Score 95% Confidence Interval) للنسب الإحصائية
@@ -61,14 +79,7 @@ export function computeFarmAccuracyMetrics({ farmId = 'farm-default', fromDate =
   let alertWhere = 'WHERE a.farm_id = ?';
   const alertParams = [farmId];
 
-  if (fromDate) {
-    alertWhere += ' AND a.created_at >= ?';
-    alertParams.push(fromDate);
-  }
-  if (toDate) {
-    alertWhere += ' AND a.created_at <= ?';
-    alertParams.push(toDate);
-  }
+  alertWhere += appendDateFilter('a.created_at', fromDate, toDate, alertParams);
   if (alertType && alertType !== 'all') {
     alertWhere += ' AND a.type = ?';
     alertParams.push(alertType);
@@ -111,14 +122,7 @@ export function computeFarmAccuracyMetrics({ farmId = 'farm-default', fromDate =
   // 3. Fetch missed manual events (detected_by_system = 0)
   let manualWhere = 'WHERE m.farm_id = ? AND m.detected_by_system = 0';
   const manualParams = [farmId];
-  if (fromDate) {
-    manualWhere += ' AND m.occurred_at >= ?';
-    manualParams.push(fromDate);
-  }
-  if (toDate) {
-    manualWhere += ' AND m.occurred_at <= ?';
-    manualParams.push(toDate);
-  }
+  manualWhere += appendDateFilter('m.occurred_at', fromDate, toDate, manualParams);
 
   const manualEvents = db.prepare(`
     SELECT id, event_type, occurred_at, detected_by_system
@@ -129,14 +133,7 @@ export function computeFarmAccuracyMetrics({ farmId = 'farm-default', fromDate =
   // 4. Insemination outcomes for estrus conception rate
   let insemWhere = 'WHERE io.farm_id = ? AND io.alert_id IS NOT NULL AND io.pregnancy_confirmed IS NOT NULL';
   const insemParams = [farmId];
-  if (fromDate) {
-    insemWhere += ' AND io.inseminated_at >= ?';
-    insemParams.push(fromDate);
-  }
-  if (toDate) {
-    insemWhere += ' AND io.inseminated_at <= ?';
-    insemParams.push(toDate);
-  }
+  insemWhere += appendDateFilter('io.inseminated_at', fromDate, toDate, insemParams);
 
   const inseminations = db.prepare(`
     SELECT id, cow_id, alert_id, pregnancy_confirmed, inseminated_at
@@ -146,14 +143,24 @@ export function computeFarmAccuracyMetrics({ farmId = 'farm-default', fromDate =
 
   // 5. Total cows for weekly false alert rate
   const cowsCountRow = db.prepare('SELECT COUNT(*) as count FROM cows WHERE farm_id = ?').get(farmId);
-  const totalCows = Math.max(1, cowsCountRow?.count || 1);
+  const totalCows = cowsCountRow?.count || 0;
+  const cowDenominator = Math.max(1, totalCows);
 
   // Calculate period in weeks (default to min 1 week)
   let weeksInPeriod = 4;
   if (fromDate && toDate) {
-    const diffDays = Math.max(1, (new Date(toDate).getTime() - new Date(fromDate).getTime()) / (1000 * 3600 * 24));
-    weeksInPeriod = Math.max(1, diffDays / 7);
+    const fromMs = parseUtcTimestampMs(fromDate);
+    const toMs = parseUtcTimestampMs(toDate);
+    if (Number.isFinite(fromMs) && Number.isFinite(toMs) && toMs >= fromMs) {
+      const diffDays = Math.max(1, (toMs - fromMs) / (1000 * 3600 * 24));
+      weeksInPeriod = Math.max(1, diffDays / 7);
+    }
   }
+
+  // Keep shadow alerts isolated to byRuleVersion unless a specific ruleVersion filter is active
+  const evaluatedAlerts = (ruleVersion && ruleVersion !== 'all')
+    ? alerts
+    : alerts.filter(a => !a.is_shadow);
 
   // Types to evaluate
   const typesToProcess = alertType && alertType !== 'all' 
@@ -163,7 +170,7 @@ export function computeFarmAccuracyMetrics({ farmId = 'farm-default', fromDate =
   const typeMetrics = {};
 
   for (const t of typesToProcess) {
-    const tAlerts = alerts.filter(a => a.type === t);
+    const tAlerts = evaluatedAlerts.filter(a => a.type === t);
     const totalAlerts = tAlerts.length;
     const reviewedAlertsList = tAlerts.filter(a => a.review_id !== null);
     const reviewedAlerts = reviewedAlertsList.length;
@@ -199,7 +206,7 @@ export function computeFarmAccuracyMetrics({ farmId = 'farm-default', fromDate =
     const hasSufficientSensitivity = sensitivitySampleSize >= 20;
 
     // False alerts per cow per week
-    const falseAlertsPerCowPerWeek = Number((fp / (totalCows * weeksInPeriod)).toFixed(3));
+    const falseAlertsPerCowPerWeek = Number((fp / (cowDenominator * weeksInPeriod)).toFixed(3));
 
     // Response time median
     const responseTimes = reviewedAlertsList.map(a => a.response_minutes).filter(m => m !== null && m !== undefined);
@@ -248,8 +255,8 @@ export function computeFarmAccuracyMetrics({ farmId = 'farm-default', fromDate =
     };
   }
 
-  // 6. Overall summary across all types
-  const allReviewed = alerts.filter(a => a.review_id !== null);
+  // 6. Overall summary across all production (or filtered) alerts
+  const allReviewed = evaluatedAlerts.filter(a => a.review_id !== null);
   const totalTp = allReviewed.filter(a => a.verdict === 'confirmed').length;
   const totalFp = allReviewed.filter(a => a.verdict === 'false_positive').length;
   const totalUncertain = allReviewed.filter(a => a.verdict === 'uncertain').length;
@@ -266,9 +273,13 @@ export function computeFarmAccuracyMetrics({ farmId = 'farm-default', fromDate =
   const weeklyTrends = [];
   const now = Date.now();
   for (let w = 5; w >= 0; w--) {
-    const wStart = new Date(now - (w + 1) * 7 * 86400000).toISOString();
-    const wEnd = new Date(now - w * 7 * 86400000).toISOString();
-    const weekReviews = allReviewed.filter(a => a.reviewed_at >= wStart && a.reviewed_at < wEnd);
+    const wStartMs = now - (w + 1) * 7 * 86400000;
+    const wEndMs = now - w * 7 * 86400000;
+    const wStart = new Date(wStartMs).toISOString();
+    const weekReviews = allReviewed.filter(a => {
+      const revMs = parseUtcTimestampMs(a.reviewed_at);
+      return Number.isFinite(revMs) && revMs >= wStartMs && revMs < wEndMs;
+    });
     const wTp = weekReviews.filter(a => a.verdict === 'confirmed').length;
     const wFp = weekReviews.filter(a => a.verdict === 'false_positive').length;
     const wTotal = wTp + wFp;
@@ -333,9 +344,9 @@ export function computeFarmAccuracyMetrics({ farmId = 'farm-default', fromDate =
     farmId,
     totalCows,
     summary: {
-      totalAlerts: alerts.length,
+      totalAlerts: evaluatedAlerts.length,
       reviewedAlerts: allReviewed.length,
-      unreviewedAlerts: alerts.length - allReviewed.length,
+      unreviewedAlerts: evaluatedAlerts.length - allReviewed.length,
       tp: totalTp,
       fp: totalFp,
       uncertain: totalUncertain,

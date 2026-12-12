@@ -157,20 +157,35 @@ export function createCowsRouter(broadcast) {
         deviceId
       } = req.body;
 
-      const id = `cow-${tagNumber}`;
-      const devId = deviceId || `ESP32-CM-${tagNumber}`;
+      const id = farmId === 'farm-default' ? `cow-${tagNumber}` : `cow-${farmId}-${tagNumber}`;
+      const devId = deviceId || (farmId === 'farm-default' ? `ESP32-CM-${tagNumber}` : `ESP32-${farmId.slice(-6)}-${tagNumber}`.slice(0, 30));
 
-      // منع اختطاف أو إعادة تعيين طوق مملوك لمزرعة أخرى
-      const existingDevice = db.prepare('SELECT id, farm_id FROM devices WHERE device_id = ?').get(devId);
+      const existingCowInFarm = db.prepare('SELECT id FROM cows WHERE farm_id = ? AND tag_number = ?').get(farmId, tagNumber);
+      if (existingCowInFarm) {
+        return res.status(409).json({ success: false, error: 'رقم القرط مسجل مسبقاً في هذه المزرعة' });
+      }
+
+      // منع اختطاف أو إعادة تعيين طوق مملوك لمزرعة أخرى أو مرتبط ببقرة أخرى في نفس المزرعة
+      const existingDevice = db.prepare('SELECT id, farm_id, cow_id FROM devices WHERE device_id = ?').get(devId);
       if (existingDevice && existingDevice.farm_id && existingDevice.farm_id !== farmId) {
         return res.status(409).json({
           success: false,
           error: 'معرّف طوق التتبع (deviceId) مسجل بالفعل لمزرعة أخرى'
         });
       }
+      if (existingDevice && existingDevice.cow_id) {
+        const assignedCow = db.prepare('SELECT id, tag_number FROM cows WHERE id = ? AND farm_id = ?').get(existingDevice.cow_id, farmId);
+        if (assignedCow) {
+          return res.status(409).json({
+            success: false,
+            error: `معرّف طوق التتبع (deviceId) مرتبط بالفعل ببقرة أخرى (#${assignedCow.tag_number})`
+          });
+        }
+      }
 
       // توليد مفتاح تشفير عشوائي آمن خاص بهذا الطوق
       const collarSecretKey = crypto.randomBytes(32).toString('hex');
+      const devRowId = farmId === 'farm-default' ? `dev-${tagNumber}` : `dev-${farmId}-${tagNumber}`;
 
       db.transaction(() => {
         db.prepare(`
@@ -192,7 +207,7 @@ export function createCowsRouter(broadcast) {
             status = 'online',
             farm_id = excluded.farm_id,
             secret_key = COALESCE(devices.secret_key, excluded.secret_key)
-        `).run(`dev-${tagNumber}`, devId, id, collarSecretKey, farmId);
+        `).run(devRowId, devId, id, collarSecretKey, farmId);
       })();
 
       const savedDevice = db.prepare('SELECT secret_key FROM devices WHERE device_id = ?').get(devId);

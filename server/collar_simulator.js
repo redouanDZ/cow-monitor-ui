@@ -66,28 +66,33 @@ async function sendCollarPulse(collar) {
   const timestamp = new Date().toISOString();
 
   const secretKey = getDeviceSecret(collar.deviceId) || MASTER_SECRET_KEY;
+  if (!secretKey) {
+    console.warn(`⚠️ [${collar.deviceId}] لم يُعثر على مفتاح سري في قاعدة البيانات أو متغيرات البيئة؛ تم تخطي الإرسال.`);
+    return;
+  }
 
   const currentSeq = collar.seq++;
-  const canonicalStringToSign = `${collar.deviceId}:${timestamp}:${currentTemp}:${currentAct}:${battery}:${rssi}:${currentSeq}:${collar.bootId}`;
-  const signature = crypto.createHmac('sha256', secretKey).update(canonicalStringToSign).digest('hex');
 
   // --- 1. LoRa Binary Transmission Simulation ---
   if (collar.mode === 'lora') {
     const hexPayload = encodeLoRaBinary(collar.deviceId, currentTemp, currentAct, 0, battery);
+    const loraSignature = crypto.createHmac('sha256', secretKey).update(`${hexPayload}:${timestamp}`).digest('hex');
     try {
       const res = await fetch(LORA_INGEST_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Signature': signature
+          'X-Signature': loraSignature
         },
         body: JSON.stringify({
           payload_hex: hexPayload,
           rssi: rssi,
-          timestamp: timestamp
+          timestamp: timestamp,
+          seq: currentSeq,
+          bootId: collar.bootId
         })
       });
-      const result = await res.json();
+      const result = res.headers.get('content-type')?.includes('application/json') ? await res.json() : { success: res.ok, error: `HTTP ${res.status}` };
       if (result.success) {
         console.log(`📻 [LoRa 868MHz] نبضة راديوية موثقة [${collar.deviceId}] لبقرة #${collar.cowTag} -> حرارة: ${currentTemp}°C | حركة: ${currentAct} | RSSI: ${rssi} dBm (12 Bytes Hex: ${hexPayload})`);
       } else {
@@ -100,6 +105,8 @@ async function sendCollarPulse(collar) {
   }
 
   // --- 2. Wi-Fi JSON + HMAC-SHA256 Simulation ---
+  const canonicalStringToSign = `${collar.deviceId}:${timestamp}:${currentTemp}:${currentAct}:${battery}:${rssi}:${currentSeq}:${collar.bootId}`;
+  const signature = crypto.createHmac('sha256', secretKey).update(canonicalStringToSign).digest('hex');
   const payload = {
     deviceId: collar.deviceId,
     temperature: currentTemp,
@@ -121,7 +128,7 @@ async function sendCollarPulse(collar) {
       body: JSON.stringify(payload)
     });
 
-    const result = await response.json();
+    const result = response.headers.get('content-type')?.includes('application/json') ? await response.json() : { success: response.ok, error: `HTTP ${response.status}` };
     if (result.success) {
       console.log(`🌐 [Wi-Fi HMAC] نبضة آمنة موثقة [${collar.deviceId}] لبقرة #${collar.cowTag} -> حرارة: ${currentTemp}°C | حركة: ${currentAct}`);
     } else {
@@ -135,5 +142,5 @@ async function sendCollarPulse(collar) {
 // Send pulse every 3.5 seconds alternating between Wi-Fi and LoRa
 setInterval(() => {
   const randomCollar = simulatedCollars[Math.floor(Math.random() * simulatedCollars.length)];
-  sendCollarPulse(randomCollar);
+  sendCollarPulse(randomCollar).catch(err => console.error('Simulator error:', err.message));
 }, 3500);

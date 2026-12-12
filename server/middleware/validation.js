@@ -5,7 +5,7 @@
  */
 
 // Regex patterns
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const TAG_NUMBER_PATTERN = /^[A-Za-z0-9_-]{1,20}$/;
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{3,30}$/;
 

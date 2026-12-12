@@ -11,7 +11,7 @@ import db, { logAudit } from '../database.js';
 import { hasPermission } from '../auth/permissions.js';
 
 const SLIDING_SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours sliding window
-const ABSOLUTE_SESSION_MAX_MS = 7 * 24 * 60 * 60 * 1000; // 7 days absolute cap
+export const ABSOLUTE_SESSION_MAX_MS = 7 * 24 * 60 * 60 * 1000; // 7 days absolute cap
 const ALLOWED_RESOURCE_TABLES = new Set([
   'cows',
   'devices',
@@ -95,7 +95,7 @@ export function requireAuth(req, res, next) {
   const sessionExpires = parseUtcTimestampMs(sessionRow.expires_at);
 
   // فحص السقف المطلق للجلسة (7 أيام)
-  if (now - sessionCreated > ABSOLUTE_SESSION_MAX_MS) {
+  if (!Number.isFinite(sessionCreated) || now - sessionCreated > ABSOLUTE_SESSION_MAX_MS) {
     db.prepare('UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE id = ?').run(sessionRow.session_id);
     return res.status(401).json({
       success: false,
@@ -104,7 +104,7 @@ export function requireAuth(req, res, next) {
   }
 
   // فحص انتهاء الصلاحية الانزلاقية
-  if (now > sessionExpires) {
+  if (!Number.isFinite(sessionExpires) || now > sessionExpires) {
     db.prepare('UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE id = ?').run(sessionRow.session_id);
     return res.status(401).json({
       success: false,

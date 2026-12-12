@@ -6,7 +6,7 @@ import { PERMISSIONS } from '../auth/permissions.js';
 
 const router = express.Router();
 
-export function createFarmRouter(broadcast) {
+export function createFarmRouter(broadcast, onSessionEvent = null) {
   // GET /api/farm/stats - Farm summary KPIs for active farm
   router.get('/stats', (req, res) => {
     try {
@@ -217,6 +217,10 @@ export function createFarmRouter(broadcast) {
 
       db.prepare('DELETE FROM memberships WHERE user_id = ? AND farm_id = ?').run(userId, farmId);
       logAudit(req.user?.id, farmId, 'REMOVE_FARM_MEMBER', 'membership', `${userId}:${farmId}`, { role: currentMembership.role }, req.ip);
+
+      if (typeof onSessionEvent === 'function') {
+        try { onSessionEvent({ type: 'remove-member', userId, farmId }); } catch {}
+      }
 
       return res.json({ success: true, message: 'تمت إزالة العضو من المزرعة بنجاح' });
     } catch (err) {

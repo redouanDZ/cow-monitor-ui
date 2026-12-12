@@ -162,9 +162,14 @@ export function validateTelemetrySecurity(req, res, next) {
   // 2. منع هجمات الإغراق ومعدل الطلبات (Rate Limiting per IP and per Device)
   const now = Date.now();
 
-  // فحص معدل الطلبات للـ IP (يُطبق في بيئات التشغيل الفعلية لحماية السيرفر من هجمات DoS)
+  const isLoraRoute = (() => {
+    const p = ((req.baseUrl || '') + (req.path || '')).toLowerCase().replace(/\/+$/, '');
+    return p === '/api/telemetry/lora-ingest' || p === '/lora-ingest';
+  })();
+
+  // فحص معدل الطلبات للـ IP على المسار المباشر /ingest (نتجاوزه لبوابات LoRa المشتركة حتى لا تُحجب الحزم المتتابعة)
   const isRateLimitDisabled = process.env.NODE_ENV !== 'production' && process.env.RATE_LIMIT_DISABLED === '1';
-  if (!isRateLimitDisabled) {
+  if (!isRateLimitDisabled && !isLoraRoute) {
     const lastIpRequestTime = ipRateLimitMap.get(clientIp);
     if (lastIpRequestTime && (now - lastIpRequestTime < MIN_IP_INTERVAL_MS)) {
       logSecurityEvent('IP_RATE_LIMIT_EXCEEDED', 'warning', deviceId, `إغراق سريع من IP (${now - lastIpRequestTime}ms)`, clientIp);
@@ -174,7 +179,9 @@ export function validateTelemetrySecurity(req, res, next) {
       });
     }
   }
-  pruneAndRecordRateLimit(ipRateLimitMap, clientIp, now);
+  if (!isLoraRoute) {
+    pruneAndRecordRateLimit(ipRateLimitMap, clientIp, now);
+  }
 
   // فحص معدل الطلبات قبل التحقق من التوقيع مقيداً بـ (IP + deviceId) لمنع حجب الأطواق الشرعية من عناوين IP مهاجمة
   const preAuthKey = `${clientIp}:${deviceId}`;
@@ -253,7 +260,6 @@ export function validateTelemetrySecurity(req, res, next) {
   //  - الطوق المسجّل له مفتاح خاص به: هو وحده المقبول على /ingest (لا يُقبل مفتاح المزرعة العام).
   //  - على /lora-ingest تُقبل أيضاً بصمة البوابة (LORA_GATEWAY_SECRET) لأنها توقّع نيابةً عن الأطواق.
   //  - الطوق غير المسجّل يُرفض: يجب تسجيله في النظام قبل أول إرسال (عقد البيانات، القسم 3).
-  const isLoraRoute = (req.originalUrl || req.path || '').includes('lora-ingest');
   const deviceSecret = getDeviceSecret(deviceId);
   const gatewaySecret = isLoraRoute ? process.env.LORA_GATEWAY_SECRET : null;
   const deviceRegistered = Boolean(deviceSecret) || (Boolean(gatewaySecret) && isDeviceRegistered(deviceId));
@@ -307,10 +313,13 @@ export function validateTelemetrySecurity(req, res, next) {
   }
   pruneAndRecordRateLimit(rateLimitMap, deviceId, now);
 
-  // 4b. الحماية من إعادة الإرسال (Anti-Replay Protection)
+  // 4b. التحقق المسبق من إعادة الإرسال (Anti-Replay) دون تعديل last_seq قبل اجتياز الفحص البيومتري
+  let pendingSeqUpdate = null;
+  let pendingDupKey = null;
+
   if (seq !== undefined && seq !== null) {
     const currentSeq = Number(seq);
-    if (isNaN(currentSeq)) {
+    if (!Number.isInteger(currentSeq) || currentSeq < 0) {
       return res.status(400).json({
         success: false,
         error: 'SECURITY_ERROR: Invalid sequence number'
@@ -329,15 +338,11 @@ export function validateTelemetrySecurity(req, res, next) {
         });
       }
 
-      db.prepare(`
-        UPDATE devices 
-        SET last_seq = ?, last_boot_id = COALESCE(?, last_boot_id) 
-        WHERE device_id = ?
-      `).run(currentSeq, effectiveBootId || null, deviceId);
+      pendingSeqUpdate = { currentSeq, bootId: effectiveBootId || null };
     }
   } else {
-    // إذا لم يرسل الطوق seq، نرفض الحزمة المتطابقة (نفس deviceId + timestamp + التوقيع) خلال نافذة التسامح
-    const dupKey = `${deviceId}:${timestamp}:${clientSignature}`;
+    // إذا لم يرسل الطوق seq، نرفض الحزمة المتطابقة (نفس deviceId + timestamp + التوقيع المطبّع) خلال نافذة التسامح
+    const dupKey = `${deviceId}:${timestamp}:${clientSignature.toLowerCase()}`;
     if (duplicatePacketCache.has(dupKey)) {
       logSecurityEvent('DUPLICATE_PACKET_REPLAY', 'warning', deviceId, 'حزمة مكررة متطابقة مرفوضة خلال نافذة التسامح', clientIp);
       return res.status(409).json({
@@ -345,43 +350,76 @@ export function validateTelemetrySecurity(req, res, next) {
         error: 'SECURITY_REPLAY_CONFLICT: Duplicate identical packet rejected within tolerance window'
       });
     }
-    pruneAndRecordDuplicate(dupKey, now);
+    pendingDupKey = dupKey;
   }
 
   // 5. الفحص البيومتري المنطقي (Biometric Sanity Range Check)
-  const tempVal = parseFloat(temperature);
-  if (tempVal !== undefined && !isNaN(tempVal)) {
-    if (tempVal < 34.0 || tempVal > 44.0) {
-      logSecurityEvent('BIOMETRIC_ANOMALY', 'critical', deviceId, `قراءة حرارة غير منطقية بيولوجياً (${tempVal}°C)`, clientIp);
+  const strictNum = (v) => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+    if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) return Number(v.trim());
+    return NaN;
+  };
+
+  if (temperature === undefined || temperature === null) {
+    return res.status(400).json({
+      success: false,
+      error: 'VALIDATION_ERROR: Missing or invalid required temperature'
+    });
+  }
+  const tempVal = strictNum(temperature);
+  if (isNaN(tempVal)) {
+    return res.status(400).json({
+      success: false,
+      error: 'VALIDATION_ERROR: Missing or invalid required temperature'
+    });
+  }
+  if (tempVal < 34.0 || tempVal > 44.0) {
+    logSecurityEvent('BIOMETRIC_ANOMALY', 'critical', deviceId, `قراءة حرارة غير منطقية بيولوجياً (${tempVal}°C)`, clientIp);
+    return res.status(422).json({
+      success: false,
+      error: `SECURITY_SANITY_FAILED: Temperature ${tempVal}°C is biologically impossible for cattle (Valid: 34.0°C - 44.0°C)`
+    });
+  }
+
+  if (activityIndex !== undefined && activityIndex !== null) {
+    const actVal = strictNum(activityIndex);
+    if (!Number.isInteger(actVal) || actVal < 0 || actVal > 1000) {
       return res.status(422).json({
         success: false,
-        error: `SECURITY_SANITY_FAILED: Temperature ${tempVal}°C is biologically impossible for cattle (Valid: 34.0°C - 44.0°C)`
+        error: 'SECURITY_SANITY_FAILED: Activity index out of bounds (Valid: 0 - 1000)'
       });
     }
   }
 
-  const actVal = parseInt(activityIndex, 10);
-  if (!isNaN(actVal) && (actVal < 0 || actVal > 1000)) {
-    return res.status(422).json({
-      success: false,
-      error: 'SECURITY_SANITY_FAILED: Activity index out of bounds (Valid: 0 - 1000)'
-    });
+  if (ruminationMinutes !== undefined && ruminationMinutes !== null) {
+    const rumVal = strictNum(ruminationMinutes);
+    if (!Number.isInteger(rumVal) || rumVal < 0 || rumVal > 1440) {
+      return res.status(422).json({
+        success: false,
+        error: 'SECURITY_SANITY_FAILED: Rumination minutes cannot exceed 1440 min/day'
+      });
+    }
   }
 
-  const rumVal = parseInt(ruminationMinutes, 10);
-  if (!isNaN(rumVal) && (rumVal < 0 || rumVal > 1440)) {
-    return res.status(422).json({
-      success: false,
-      error: 'SECURITY_SANITY_FAILED: Rumination minutes cannot exceed 1440 min/day'
-    });
+  if (battery !== undefined && battery !== null) {
+    const batVal = strictNum(battery);
+    if (!Number.isInteger(batVal) || batVal < 0 || batVal > 100) {
+      return res.status(422).json({
+        success: false,
+        error: 'SECURITY_SANITY_FAILED: Battery percentage must be between 0 and 100'
+      });
+    }
   }
 
-  const batVal = parseInt(battery, 10);
-  if (!isNaN(batVal) && (batVal < 0 || batVal > 100)) {
-    return res.status(422).json({
-      success: false,
-      error: 'SECURITY_SANITY_FAILED: Battery percentage must be between 0 and 100'
-    });
+  // تسجيل حالة anti-replay فقط بعد نجاح كافة الفحوصات البيومترية
+  if (pendingSeqUpdate) {
+    db.prepare(`
+      UPDATE devices 
+      SET last_seq = ?, last_boot_id = COALESCE(?, last_boot_id) 
+      WHERE device_id = ?
+    `).run(pendingSeqUpdate.currentSeq, pendingSeqUpdate.bootId, deviceId);
+  } else if (pendingDupKey) {
+    pruneAndRecordDuplicate(pendingDupKey, now);
   }
 
   // كل الفحوصات الأمنية والبيومترية اجتازت بنجاح

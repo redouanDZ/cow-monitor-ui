@@ -57,7 +57,7 @@ if (process.env.NODE_ENV !== 'test') {
 import db, { initDatabase, seedInitialUsersFromEnv } from './database.js';
 import { createCSRFProtection } from './auth/csrf.js';
 import { createAuthRouter } from './routes/auth.js';
-import { requireAuth, requireFarmMember } from './middleware/auth.js';
+import { requireAuth, requireFarmMember, parseUtcTimestampMs, ABSOLUTE_SESSION_MAX_MS } from './middleware/auth.js';
 import { createTelemetryRouter } from './routes/telemetry.js';
 import { createCowsRouter } from './routes/cows.js';
 import { createAlertsRouter } from './routes/alerts.js';
@@ -146,7 +146,11 @@ function broadcast(payload, targetFarmId = null) {
     if (client.readyState === WebSocket.OPEN) {
       // Stream only to clients belonging to target farm, or to system administrators
       if (!targetFarmId || client.isSystemAdmin || client.farmId === targetFarmId) {
-        client.send(message);
+        try {
+          client.send(message);
+        } catch {
+          // Ignore send errors on closing/broken sockets
+        }
       }
     }
   });
@@ -196,16 +200,46 @@ server.on('upgrade', (request, socket, head) => {
 
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const session = db.prepare(`
-      SELECT s.id, s.user_id, s.active_farm_id, s.expires_at, s.revoked_at, u.is_active, u.is_system_admin
+      SELECT s.id, s.user_id, s.active_farm_id, s.created_at, s.expires_at, s.revoked_at, u.is_active, u.is_system_admin
       FROM sessions s
       JOIN users u ON s.user_id = u.id
       WHERE s.token_hash = ? AND s.revoked_at IS NULL
     `).get(tokenHash);
 
-    if (!session || !session.is_active || new Date(session.expires_at).getTime() < Date.now()) {
+    const nowMs = Date.now();
+    const wsCreatedMs = session ? parseUtcTimestampMs(session.created_at) : NaN;
+    const wsExpiresMs = session ? parseUtcTimestampMs(session.expires_at) : NaN;
+
+    if (
+      !session ||
+      !session.is_active ||
+      !Number.isFinite(wsExpiresMs) ||
+      wsExpiresMs < nowMs ||
+      !Number.isFinite(wsCreatedMs) ||
+      nowMs - wsCreatedMs > ABSOLUTE_SESSION_MAX_MS
+    ) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       socket.destroy();
       return;
+    }
+
+    // Verify farm membership on upgrade for non-system-admin users
+    const isAdmin = Boolean(session.is_system_admin);
+    let resolvedFarmId = session.active_farm_id;
+    if (!isAdmin) {
+      if (!resolvedFarmId) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      const memberCheck = db.prepare('SELECT 1 FROM memberships WHERE user_id = ? AND farm_id = ?').get(session.user_id, resolvedFarmId);
+      if (!memberCheck) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+    } else if (!resolvedFarmId) {
+      resolvedFarmId = 'farm-default';
     }
 
     // Limit to max 5 concurrent connections per user
@@ -223,11 +257,11 @@ server.on('upgrade', (request, socket, head) => {
     }
 
     wss.handleUpgrade(request, socket, head, (ws) => {
-      ws.farmId = session.active_farm_id || 'farm-default';
+      ws.farmId = resolvedFarmId;
       ws.userId = session.user_id;
       ws.sessionId = session.id;
       ws.tokenHash = tokenHash;
-      ws.isSystemAdmin = Boolean(session.is_system_admin);
+      ws.isSystemAdmin = isAdmin;
       wss.emit('connection', ws, request);
     });
   } catch (err) {
@@ -256,24 +290,37 @@ const wsSessionCheckInterval = setInterval(() => {
     if (client.readyState === WebSocket.OPEN && client.tokenHash) {
       try {
         const session = db.prepare(`
-          SELECT s.id, s.expires_at, s.revoked_at, u.is_active
+          SELECT s.id, s.user_id, s.active_farm_id, s.created_at, s.expires_at, s.revoked_at, u.is_active, u.is_system_admin
           FROM sessions s
           JOIN users u ON s.user_id = u.id
           WHERE s.token_hash = ?
         `).get(client.tokenHash);
 
+        const expMs = session ? parseUtcTimestampMs(session.expires_at) : NaN;
+        const createdMs = session ? parseUtcTimestampMs(session.created_at) : NaN;
         const isRevoked = !session || session.revoked_at !== null;
-        const isExpired = !session || new Date(session.expires_at).getTime() < now;
+        const isExpired = !session || !Number.isFinite(expMs) || expMs < now || !Number.isFinite(createdMs) || (now - createdMs > ABSOLUTE_SESSION_MAX_MS);
         const isUserDeactivated = !session || !session.is_active;
 
-        if (isRevoked || isExpired || isUserDeactivated) {
+        let isMembershipLost = false;
+        let isFarmSwitched = false;
+        if (session && !isRevoked && !isExpired && !isUserDeactivated) {
+          if (session.active_farm_id && session.active_farm_id !== client.farmId) {
+            isFarmSwitched = true;
+          } else if (!session.is_system_admin) {
+            const mem = db.prepare('SELECT 1 FROM memberships WHERE user_id = ? AND farm_id = ?').get(session.user_id, client.farmId);
+            if (!mem) isMembershipLost = true;
+          }
+        }
+
+        if (isRevoked || isExpired || isUserDeactivated || isMembershipLost || isFarmSwitched) {
           try {
             client.send(JSON.stringify({
               event: 'SESSION_TERMINATED',
-              reason: isRevoked ? 'LOGOUT_OR_REVOKED' : isExpired ? 'EXPIRED' : 'ACCOUNT_SUSPENDED'
+              reason: isRevoked ? 'LOGOUT_OR_REVOKED' : isExpired ? 'EXPIRED' : isUserDeactivated ? 'ACCOUNT_SUSPENDED' : isMembershipLost ? 'MEMBERSHIP_REMOVED' : 'FARM_SWITCHED'
             }));
           } catch {}
-          client.close(4001, 'Session invalid or revoked');
+          client.close(4001, 'Session invalid or context changed');
         }
       } catch (err) {
         console.error('WebSocket periodic session check error:', err);
@@ -283,7 +330,7 @@ const wsSessionCheckInterval = setInterval(() => {
 }, WS_VERIFY_INTERVAL_MS);
 wsSessionCheckInterval.unref();
 
-const terminateWebSockets = ({ type, sessionId, userId }) => {
+const terminateWebSockets = ({ type, sessionId, userId, farmId }) => {
   for (const client of wss.clients) {
     if (client.readyState === WebSocket.OPEN) {
       if (type === 'logout' && client.sessionId === sessionId) {
@@ -292,6 +339,14 @@ const terminateWebSockets = ({ type, sessionId, userId }) => {
       } else if (type === 'logout-all' && client.userId === userId) {
         try { client.send(JSON.stringify({ event: 'SESSION_TERMINATED', reason: 'LOGOUT_ALL' })); } catch {}
         client.close(4001, 'Logged out from all sessions');
+      } else if (type === 'change-password' && client.userId === userId && client.sessionId !== sessionId) {
+        try { client.send(JSON.stringify({ event: 'SESSION_TERMINATED', reason: 'PASSWORD_CHANGED' })); } catch {}
+        client.close(4001, 'Password changed');
+      } else if (type === 'switch-farm' && client.sessionId === sessionId && farmId) {
+        client.farmId = farmId;
+      } else if (type === 'remove-member' && client.userId === userId && client.farmId === farmId && !client.isSystemAdmin) {
+        try { client.send(JSON.stringify({ event: 'SESSION_TERMINATED', reason: 'MEMBERSHIP_REMOVED' })); } catch {}
+        client.close(4001, 'Farm membership removed');
       }
     }
   }
@@ -332,7 +387,7 @@ app.use('/api/telemetry', createTelemetryRouter(broadcast));
 app.use('/api/cows', createCowsRouter(broadcast));
 app.use('/api/alerts', createAlertsRouter(broadcast));
 app.use('/api/devices', createDevicesRouter());
-app.use('/api/farm', createFarmRouter(broadcast));
+app.use('/api/farm', createFarmRouter(broadcast, terminateWebSockets));
 app.use('/api/ai', createAIRouter(broadcast));
 app.use('/api/events', createEventsRouter(broadcast));
 app.use('/api/insemination', createInseminationRouter(broadcast));

@@ -218,7 +218,21 @@ async function runTests() {
     });
     const patchJson = await patchRes.json();
     assert(patchRes.status === 200 && patchJson.insemination.pregnancyConfirmed === 1, 'تأكيد الحمل بنجاح');
-    console.log('  ✅ [PASSED] تسجيل التلقيح وتأكيد الحمل بنجاح');
+
+    // Partial PATCH with notes only must NOT wipe pregnancyConfirmed
+    const partialPatchRes = await apiFetch(`/api/insemination/${insemJson.insemination.id}`, {
+      method: 'PATCH',
+      headers: { 'Cookie': vetCookie },
+      body: JSON.stringify({ notes: 'ملاحظة متابعة إضافية بدون تغيير حالة الحمل' })
+    });
+    const partialPatchJson = await partialPatchRes.json();
+    assert(
+      partialPatchRes.status === 200 &&
+      partialPatchJson.insemination.pregnancyConfirmed === 1 &&
+      Boolean(partialPatchJson.insemination.confirmedAt),
+      'تحديث الملاحظات فقط في PATCH /api/insemination/:id يحافظ على تأكيد الحمل السابق'
+    );
+    console.log('  ✅ [PASSED] تسجيل التلقيح وتأكيد الحمل بنجاح مع حماية التحديث الجزئي');
 
     console.log('\n--- 4. فحص تحليلات الدقة والحساسية وفواصل ثقة Wilson 95% ---');
     const accuracyRes = await apiFetch(`/api/analytics/accuracy`, {
@@ -238,6 +252,15 @@ async function runTests() {
     });
     assert(farmerExport.status === 403, 'الفلاح ممنوع من تصدير حزم البيانات الكاملة (403)');
 
+    // Array query param ?format=json&format=csv must return 400 (not 500)
+    const badFormatExport = await apiFetch(`/api/export/dataset?format=json&format=csv`, {
+      headers: { 'Cookie': vetCookie }
+    });
+    assert(badFormatExport.status === 400, 'رفض معلمات الاستعلام المصفوفية (?format=json&format=csv) برمز 400');
+
+    // CSV formula-injection neutralization check (space-prefixed formula in notes)
+    db.prepare(`UPDATE manual_events SET notes = ' =CMD|calc' WHERE cow_id = 'cow-rev-1'`).run();
+
     // Vet export CSV
     const vetExportCsv = await apiFetch(`/api/export/dataset?format=csv`, {
       headers: { 'Cookie': vetCookie }
@@ -245,7 +268,8 @@ async function runTests() {
     assert(vetExportCsv.status === 200, 'الطبيب يستطيع تصدير البيانات بصيغة CSV');
     const csvContent = await vetExportCsv.text();
     assert(csvContent.includes('record_type') && csvContent.includes('alert') && csvContent.includes('manual_event'), 'محتوى CSV يدمج التنبيهات والمراجعات والأحداث الفائتة');
-    console.log('  ✅ [PASSED] تصدير حزمة البيانات بصيغة CSV ناجح مع التحقق من الصلاحيات');
+    assert(csvContent.includes("' =CMD|calc"), 'تحييد حقن صيغ CSV المسبوقة بمسافة');
+    console.log('  ✅ [PASSED] تصدير حزمة البيانات بصيغة CSV ناجح مع التحقق من الصلاحيات وحماية الحقن');
 
     // Herd AI triage lameness & property mapping verification
     db.prepare(`
