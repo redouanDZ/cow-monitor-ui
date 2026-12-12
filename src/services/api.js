@@ -173,7 +173,7 @@ export const api = {
   },
 
   async createInvitation(farmId, email, role) {
-    return await apiRequest(`/auth/farms/${farmId}/invitations`, {
+    return await apiRequest(`/auth/farms/${encodeURIComponent(farmId)}/invitations`, {
       method: 'POST',
       body: JSON.stringify({ email, role })
     });
@@ -196,14 +196,14 @@ export const api = {
   },
 
   async updateMemberRole(userId, role) {
-    return await apiRequest(`/farm/members/${userId}`, {
+    return await apiRequest(`/farm/members/${encodeURIComponent(userId)}`, {
       method: 'PUT',
       body: JSON.stringify({ role })
     });
   },
 
   async removeMember(userId) {
-    return await apiRequest(`/farm/members/${userId}`, {
+    return await apiRequest(`/farm/members/${encodeURIComponent(userId)}`, {
       method: 'DELETE'
     });
   },
@@ -222,7 +222,7 @@ export const api = {
   },
 
   async getCowDetails(cowId) {
-    const res = await apiRequest(`/cows/${cowId}`);
+    const res = await apiRequest(`/cows/${encodeURIComponent(cowId)}`);
     return res && res.success ? res.cow : null;
   },
 
@@ -234,7 +234,7 @@ export const api = {
   },
 
   async deleteCow(cowId) {
-    return await apiRequest(`/cows/${cowId}`, {
+    return await apiRequest(`/cows/${encodeURIComponent(cowId)}`, {
       method: 'DELETE'
     });
   },
@@ -252,14 +252,14 @@ export const api = {
   },
 
   async reviewAlert(alertId, reviewData) {
-    return await apiRequest(`/alerts/${alertId}/review`, {
+    return await apiRequest(`/alerts/${encodeURIComponent(alertId)}/review`, {
       method: 'POST',
       body: JSON.stringify(reviewData)
     });
   },
 
   async getAlertReviews(alertId) {
-    const res = await apiRequest(`/alerts/${alertId}/reviews`);
+    const res = await apiRequest(`/alerts/${encodeURIComponent(alertId)}/reviews`);
     return res && res.success ? res.reviews : [];
   },
 
@@ -271,7 +271,7 @@ export const api = {
   },
 
   async getManualEvents(cowId = null) {
-    const endpoint = cowId ? `/events?cowId=${cowId}` : '/events';
+    const endpoint = cowId ? `/events?cowId=${encodeURIComponent(cowId)}` : '/events';
     const res = await apiRequest(endpoint);
     return res && res.success ? res.events : [];
   },
@@ -284,14 +284,14 @@ export const api = {
   },
 
   async confirmPregnancy(insemId, pregnancyConfirmed, notes) {
-    return await apiRequest(`/insemination/${insemId}`, {
+    return await apiRequest(`/insemination/${encodeURIComponent(insemId)}`, {
       method: 'PATCH',
       body: JSON.stringify({ pregnancyConfirmed, notes })
     });
   },
 
   async getInseminations(cowId = null) {
-    const endpoint = cowId ? `/insemination?cowId=${cowId}` : '/insemination';
+    const endpoint = cowId ? `/insemination?cowId=${encodeURIComponent(cowId)}` : '/insemination';
     const res = await apiRequest(endpoint);
     return res && res.success ? res.inseminations : [];
   },
@@ -308,7 +308,7 @@ export const api = {
   },
 
   async acknowledgeAlert(alertId) {
-    return await apiRequest(`/alerts/${alertId}/acknowledge`, {
+    return await apiRequest(`/alerts/${encodeURIComponent(alertId)}/acknowledge`, {
       method: 'POST'
     });
   },
@@ -319,13 +319,13 @@ export const api = {
   },
 
   async rotateDeviceSecret(deviceId) {
-    return await apiRequest(`/devices/${deviceId}/rotate-secret`, {
+    return await apiRequest(`/devices/${encodeURIComponent(deviceId)}/rotate-secret`, {
       method: 'POST'
     });
   },
 
   async getAIDiagnostic(cowId) {
-    const res = await apiRequest(`/ai/predict/${cowId}`);
+    const res = await apiRequest(`/ai/predict/${encodeURIComponent(cowId)}`);
     return res && res.success ? res.diagnostic : null;
   },
 
@@ -335,7 +335,7 @@ export const api = {
   },
 
   async addCowNote(cowId, noteData) {
-    return await apiRequest(`/cows/${cowId}/notes`, {
+    return await apiRequest(`/cows/${encodeURIComponent(cowId)}/notes`, {
       method: 'POST',
       body: JSON.stringify(noteData)
     });
@@ -349,6 +349,9 @@ export const api = {
   },
 
   async exportDatasetCsv() {
+    if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { success: false, isNetworkError: true, error: 'انقطع الاتصال بالإنترنت. يرجى التحقق من اتصال الشبكة.' };
+    }
     const url = `${API_BASE}/export/dataset?format=csv`;
     const headers = {};
     const token = getAuthToken();
@@ -361,6 +364,13 @@ export const api = {
         headers,
         credentials: 'include'
       });
+      if (res.status === 401) {
+        setAuthToken(null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cowmonitor:unauthorized', { detail: { endpoint: '/export/dataset' } }));
+        }
+        return { success: false, status: 401, isAuthError: true, error: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول' };
+      }
       if (!res.ok) {
         let errMsg = 'تعذر تصدير حزمة البيانات';
         try {
@@ -369,11 +379,13 @@ export const api = {
         } catch { }
         return { success: false, error: errMsg };
       }
+      const disp = res.headers.get('content-disposition') || '';
+      const fnMatch = disp.match(/filename="([^"]+)"/i);
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = `bovimoove_dataset_${Date.now()}.csv`;
+      a.download = fnMatch ? fnMatch[1] : `bovimoove_dataset_${Date.now()}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -441,6 +453,12 @@ export function connectRealtimeWebSocket(callbacks = {}) {
             case 'NEW_ALERT':
               if (callbacks.onNewAlert) callbacks.onNewAlert(payload.data);
               break;
+            case 'NEW_SHADOW_ALERT':
+              if (callbacks.onNewShadowAlert) callbacks.onNewShadowAlert(payload.data);
+              break;
+            case 'ALERT_REVIEWED':
+              if (callbacks.onAlertReviewed) callbacks.onAlertReviewed(payload.data);
+              break;
             case 'COW_ADDED':
               if (callbacks.onCowAdded) callbacks.onCowAdded(payload.data);
               break;
@@ -455,6 +473,23 @@ export function connectRealtimeWebSocket(callbacks = {}) {
               break;
             case 'DEVICE_OFFLINE':
               if (callbacks.onDeviceOffline) callbacks.onDeviceOffline(payload.data);
+              break;
+            case 'MANUAL_EVENT_RECORDED':
+              if (callbacks.onManualEventRecorded) callbacks.onManualEventRecorded(payload.data);
+              break;
+            case 'INSEMINATION_RECORDED':
+              if (callbacks.onInseminationRecorded) callbacks.onInseminationRecorded(payload.data);
+              break;
+            case 'PREGNANCY_CONFIRMED':
+              if (callbacks.onPregnancyConfirmed) callbacks.onPregnancyConfirmed(payload.data);
+              break;
+            case 'SESSION_TERMINATED':
+              isExplicitlyClosed = true;
+              setAuthToken(null);
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('cowmonitor:unauthorized', { detail: { reason: payload.reason } }));
+              }
+              if (callbacks.onSessionTerminated) callbacks.onSessionTerminated(payload);
               break;
             default:
               break;

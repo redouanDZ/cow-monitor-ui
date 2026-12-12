@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { 
   Tractor,
   LayoutDashboard, 
@@ -11,11 +11,15 @@ import {
   X
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import BrandLogo from './BrandLogo';
 
 export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, farmStats, isOpen, onClose }) {
   const { role, user } = useAuth();
   const isVetOrAdmin = role === 'vet' || role === 'owner' || user?.isSystemAdmin;
+  const drawerRef = useRef(null);
+
+  useModalAccessibility({ isOpen: Boolean(isOpen), onClose, modalRef: drawerRef });
 
   const menuItems = [
     { id: 'farmer', label: 'وضع الفلاح البسيط 🚜', icon: Tractor, isFarmer: true },
@@ -37,7 +41,13 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
+      <aside
+        ref={drawerRef}
+        className={`sidebar ${isOpen ? 'open' : ''}`}
+        role={isOpen ? 'dialog' : undefined}
+        aria-modal={isOpen ? 'true' : undefined}
+        aria-label={isOpen ? 'القائمة الرئيسية' : undefined}
+      >
         <div className="logo-wrapper">
           <div className="logo-icon">
             <BrandLogo variant="mark" size={44} label="" />
@@ -77,7 +87,7 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
                 <Icon size={20} />
                 <span>{item.label}</span>
                 {item.badge > 0 && (
-                  <span className="nav-badge badge-alert">{item.badge}</span>
+                  <span className="nav-badge badge-alert">{item.badge > 99 ? '99+' : item.badge}</span>
                 )}
               </button>
             );

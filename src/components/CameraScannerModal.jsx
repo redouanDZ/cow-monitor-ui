@@ -11,6 +11,7 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
   const [scannedResult, setScannedResult] = useState(null);
   const scannerRef = useRef(null);
   const isStoppingRef = useRef(false);
+  const isSelectingRef = useRef(false);
   const selectTimeoutRef = useRef(null);
   const notFoundTimeoutRef = useRef(null);
   const cowsRef = useRef(cows);
@@ -59,9 +60,7 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
   useModalAccessibility({ isOpen: true, onClose: handleClose, modalRef });
 
   const handleTagDetected = useCallback((rawText) => {
-    sound.playScanBeep();
-    setScannedResult(rawText);
-    setNotFoundMsg(null);
+    if (isSelectingRef.current) return;
 
     const trimmed = String(rawText || '').trim();
     const digitsOnly = trimmed.replace(/\D/g, '');
@@ -72,8 +71,12 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
       return tag.toLowerCase() === trimmed.toLowerCase() || (digitsOnly && tag === digitsOnly);
     });
 
+    sound.playScanBeep();
+    setScannedResult(rawText);
+    setNotFoundMsg(null);
+
     if (foundCow) {
-      if (selectTimeoutRef.current) clearTimeout(selectTimeoutRef.current);
+      isSelectingRef.current = true;
       selectTimeoutRef.current = setTimeout(async () => {
         await safeStopScanner();
         if (onSelectCowRef.current) onSelectCowRef.current(foundCow);
@@ -111,6 +114,20 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
           },
           () => {}
         );
+
+        // If modal unmounted/closed while start() was awaiting camera permission, stop the stream immediately
+        if (isCancelled) {
+          try {
+            if (html5QrCode.isScanning) {
+              await html5QrCode.stop();
+            }
+            html5QrCode.clear();
+          } catch {
+            // ignore cleanup errors
+          } finally {
+            scannerRef.current = null;
+          }
+        }
       } catch (err) {
         if (!isCancelled) {
           console.warn("Camera start failed, showing fallback:", err);
@@ -123,6 +140,7 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
 
     return () => {
       isCancelled = true;
+      isSelectingRef.current = false;
       if (selectTimeoutRef.current) clearTimeout(selectTimeoutRef.current);
       if (notFoundTimeoutRef.current) clearTimeout(notFoundTimeoutRef.current);
       safeStopScanner();
@@ -130,6 +148,14 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
   }, [handleTagDetected, safeStopScanner]);
 
   const handleManualSelect = async (cow) => {
+    if (selectTimeoutRef.current) {
+      clearTimeout(selectTimeoutRef.current);
+      selectTimeoutRef.current = null;
+    }
+    if (notFoundTimeoutRef.current) {
+      clearTimeout(notFoundTimeoutRef.current);
+      notFoundTimeoutRef.current = null;
+    }
     sound.playScanBeep();
     await safeStopScanner();
     onSelectCow(cow);

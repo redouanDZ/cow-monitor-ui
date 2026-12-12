@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, UserPlus, Lock, User } from 'lucide-react';
+import { AlertCircle, CheckCircle2, UserPlus, Lock, User, Eye, EyeOff } from 'lucide-react';
 import { api } from '../services/api';
+import { useAuth } from '../context/useAuth';
 import BrandLogo from './BrandLogo';
 
 export default function InviteAcceptView({ onDone }) {
+  const { isAuthenticated, checkAuth } = useAuth();
   const [token] = useState(() => {
     try {
       return new URLSearchParams(window.location.search).get('token') || '';
@@ -17,6 +19,7 @@ export default function InviteAcceptView({ onDone }) {
   const [error, setError] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [acceptedMsg, setAcceptedMsg] = useState('');
 
@@ -67,10 +70,13 @@ export default function InviteAcceptView({ onDone }) {
     }
   };
 
-  const goToLogin = () => {
+  const goToLogin = async () => {
     try {
       window.history.replaceState({}, '', '/');
     } catch { }
+    if (isAuthenticated && typeof checkAuth === 'function') {
+      await checkAuth();
+    }
     if (typeof onDone === 'function') {
       onDone();
     } else {
@@ -188,6 +194,8 @@ export default function InviteAcceptView({ onDone }) {
                 <input
                   id="invite-accept-name"
                   type="text"
+                  maxLength={100}
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="الاسم الكامل"
@@ -204,13 +212,37 @@ export default function InviteAcceptView({ onDone }) {
               <div style={{ position: 'relative' }}>
                 <input
                   id="invite-accept-password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
+                  minLength={10}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  style={{ width: '100%', paddingRight: '38px' }}
+                  style={{ width: '100%', paddingRight: '38px', paddingLeft: '44px' }}
                 />
                 <Lock size={16} style={{ position: 'absolute', right: '12px', top: '14px', color: 'var(--text-dim)' }} />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                  style={{
+                    position: 'absolute',
+                    left: '4px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: 'var(--text-dim)',
+                    minHeight: '40px',
+                    minWidth: '40px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
             </div>
 

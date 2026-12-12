@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import { api } from '../services/api';
+import { useAuth } from '../context/useAuth';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 
 const EVENT_TYPE_LABELS = {
@@ -22,7 +23,11 @@ const EVENT_TYPE_LABELS = {
   other: 'أعراض أو حالة أخرى (Other)'
 };
 
-export default function CowDetailModal({ cow, onClose }) {
+export default function CowDetailModal({ cow, onClose, onRefresh }) {
+  const { hasPermission } = useAuth();
+  const canReviewClinical = hasPermission('review_alerts_and_events');
+  const canWriteNotes = hasPermission('write_medical_notes');
+
   const modalRef = useRef(null);
   useModalAccessibility({ isOpen: true, onClose, modalRef });
 
@@ -103,7 +108,15 @@ export default function CowDetailModal({ cow, onClose }) {
   };
 
   if (!cow) return null;
-  const currentCow = detailedCow || cow;
+  const currentCow = (detailedCow && detailedCow.id === cow.id)
+    ? {
+        ...detailedCow,
+        ...cow,
+        history: detailedCow.history ?? cow.history,
+        notes: detailedCow.notes ?? cow.notes,
+        aiPredictions: detailedCow.aiPredictions ?? cow.aiPredictions
+      }
+    : cow;
 
   const handleAddNote = async (e) => {
     e.preventDefault();
@@ -177,6 +190,7 @@ export default function CowDetailModal({ cow, onClose }) {
       const res = await api.confirmPregnancy(insemId, confirmedStatus, confirmedStatus === 1 ? 'مؤكد بالسائل المخبري/السونار' : 'عدم ثبوت الحمل');
       if (res && res.success) {
         await refreshCowData();
+        if (typeof onRefresh === 'function') await onRefresh();
       } else {
         setActionError(res?.error || 'تعذر تحديث حالة الحمل');
       }
@@ -241,50 +255,52 @@ export default function CowDetailModal({ cow, onClose }) {
           </div>
         )}
 
-        {/* Quick Ground Truth & Clinical Action Buttons */}
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px', background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-card)' }}>
-          <button
-            onClick={() => { setShowEventForm(!showEventForm); setShowInsemForm(false); }}
-            className="action-btn"
-            aria-label="تسجيل حدث لم يكتشفه النظام"
-            style={{
-              minHeight: '44px',
-              padding: '10px 16px',
-              fontSize: '13px',
-              fontWeight: '800',
-              background: showEventForm ? 'var(--critical)' : 'rgba(239,68,68,0.1)',
-              borderColor: 'var(--critical)',
-              color: showEventForm ? '#ffffff' : 'var(--critical)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <AlertTriangle size={18} />
-            <span>تسجيل حدث لم يكتشفه النظام (حالة فائتة)</span>
-          </button>
+        {/* Quick Ground Truth & Clinical Action Buttons (Vet / Owner only) */}
+        {canReviewClinical && (
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px', background: 'var(--surface-subtle)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-card)' }}>
+            <button
+              onClick={() => { setShowEventForm(!showEventForm); setShowInsemForm(false); }}
+              className="action-btn"
+              aria-label="تسجيل حدث لم يكتشفه النظام"
+              style={{
+                minHeight: '44px',
+                padding: '10px 16px',
+                fontSize: '13px',
+                fontWeight: '800',
+                background: showEventForm ? 'var(--critical)' : 'rgba(239,68,68,0.1)',
+                borderColor: 'var(--critical)',
+                color: showEventForm ? '#ffffff' : 'var(--critical)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <AlertTriangle size={18} />
+              <span>تسجيل حدث لم يكتشفه النظام (حالة فائتة)</span>
+            </button>
 
-          <button
-            onClick={() => { setShowInsemForm(!showInsemForm); setShowEventForm(false); }}
-            className="action-btn"
-            aria-label="تسجيل تلقيح اصطناعي"
-            style={{
-              minHeight: '44px',
-              padding: '10px 16px',
-              fontSize: '13px',
-              fontWeight: '800',
-              background: showInsemForm ? 'var(--warning)' : 'rgba(245,158,11,0.1)',
-              borderColor: 'var(--warning)',
-              color: showInsemForm ? '#ffffff' : 'var(--warning)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <Heart size={18} />
-            <span>تسجيل تلقيح اصطناعي</span>
-          </button>
-        </div>
+            <button
+              onClick={() => { setShowInsemForm(!showInsemForm); setShowEventForm(false); }}
+              className="action-btn"
+              aria-label="تسجيل تلقيح اصطناعي"
+              style={{
+                minHeight: '44px',
+                padding: '10px 16px',
+                fontSize: '13px',
+                fontWeight: '800',
+                background: showInsemForm ? 'var(--warning)' : 'rgba(245,158,11,0.1)',
+                borderColor: 'var(--warning)',
+                color: showInsemForm ? '#ffffff' : 'var(--warning)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <Heart size={18} />
+              <span>تسجيل تلقيح اصطناعي</span>
+            </button>
+          </div>
+        )}
 
         {/* Inline Form: Record Missed Event */}
         {showEventForm && (
@@ -592,43 +608,45 @@ export default function CowDetailModal({ cow, onClose }) {
                         )}
                       </div>
 
-                      {/* Pregnancy Outcome Confirm Buttons */}
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <button
-                          onClick={() => handleConfirmPregnancy(insem.id, 1)}
-                          aria-label="تأكيد الحمل إيجابي"
-                          style={{
-                            minHeight: '44px',
-                            padding: '6px 14px',
-                            borderRadius: '6px',
-                            border: '1px solid #10b981',
-                            background: insem.pregnancyConfirmed === 1 ? '#10b981' : 'transparent',
-                            color: insem.pregnancyConfirmed === 1 ? '#fff' : '#059669',
-                            cursor: 'pointer',
-                            fontSize: '12px',
-                            fontWeight: '800'
-                          }}
-                        >
-                          حامل ✓
-                        </button>
-                        <button
-                          onClick={() => handleConfirmPregnancy(insem.id, 0)}
-                          aria-label="توثيق عدم ثبوت الحمل"
-                          style={{
-                            minHeight: '44px',
-                            padding: '6px 14px',
-                            borderRadius: '6px',
-                            border: '1px solid #ef4444',
-                            background: insem.pregnancyConfirmed === 0 ? '#ef4444' : 'transparent',
-                            color: insem.pregnancyConfirmed === 0 ? '#fff' : '#dc2626',
-                            cursor: 'pointer',
-                            fontSize: '12px',
-                            fontWeight: '800'
-                          }}
-                        >
-                          غير حامل ✗
-                        </button>
-                      </div>
+                      {/* Pregnancy Outcome Confirm Buttons (Vet / Owner only) */}
+                      {canReviewClinical && (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            onClick={() => handleConfirmPregnancy(insem.id, 1)}
+                            aria-label="تأكيد الحمل إيجابي"
+                            style={{
+                              minHeight: '44px',
+                              padding: '6px 14px',
+                              borderRadius: '6px',
+                              border: '1px solid #10b981',
+                              background: insem.pregnancyConfirmed === 1 ? '#10b981' : 'transparent',
+                              color: insem.pregnancyConfirmed === 1 ? '#fff' : '#059669',
+                              cursor: 'pointer',
+                              fontSize: '12px',
+                              fontWeight: '800'
+                            }}
+                          >
+                            حامل ✓
+                          </button>
+                          <button
+                            onClick={() => handleConfirmPregnancy(insem.id, 0)}
+                            aria-label="توثيق عدم ثبوت الحمل"
+                            style={{
+                              minHeight: '44px',
+                              padding: '6px 14px',
+                              borderRadius: '6px',
+                              border: '1px solid #ef4444',
+                              background: insem.pregnancyConfirmed === 0 ? '#ef4444' : 'transparent',
+                              color: insem.pregnancyConfirmed === 0 ? '#fff' : '#dc2626',
+                              cursor: 'pointer',
+                              fontSize: '12px',
+                              fontWeight: '800'
+                            }}
+                          >
+                            غير حامل ✗
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -697,20 +715,22 @@ export default function CowDetailModal({ cow, onClose }) {
         {/* Tab 4: Notes */}
         {activeTab === 'notes' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <form onSubmit={handleAddNote} style={{ display: 'flex', gap: '10px' }}>
-              <input
-                type="text"
-                placeholder="أضف ملاحظة بيطرية أو إجراء تم اتخاذه..."
-                value={noteText}
-                onChange={(e) => setNoteText(e.target.value)}
-                aria-label="نص الملاحظة البيطرية"
-                style={{ flex: 1, minHeight: '44px', padding: '8px 12px', borderRadius: '8px', background: 'var(--bg-card)', color: 'var(--text-main)', border: '1px solid var(--border-card)' }}
-              />
-              <button type="submit" className="action-btn action-btn-primary" aria-label="إضافة ملاحظة" style={{ minHeight: '44px', padding: '10px 18px' }}>
-                <Send size={16} />
-                <span>إضافة</span>
-              </button>
-            </form>
+            {canWriteNotes && (
+              <form onSubmit={handleAddNote} style={{ display: 'flex', gap: '10px' }}>
+                <input
+                  type="text"
+                  placeholder="أضف ملاحظة بيطرية أو إجراء تم اتخاذه..."
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  aria-label="نص الملاحظة البيطرية"
+                  style={{ flex: 1, minHeight: '44px', padding: '8px 12px', borderRadius: '8px', background: 'var(--bg-card)', color: 'var(--text-main)', border: '1px solid var(--border-card)' }}
+                />
+                <button type="submit" className="action-btn action-btn-primary" aria-label="إضافة ملاحظة" style={{ minHeight: '44px', padding: '10px 18px' }}>
+                  <Send size={16} />
+                  <span>إضافة</span>
+                </button>
+              </form>
+            )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '250px', overflowY: 'auto' }}>
               {notes.length === 0 ? (

@@ -43,8 +43,8 @@
       width: 68px;
       height: 68px;
       border-radius: 50%;
-      background: rgba(5, 150, 105, 0.15);
-      color: var(--primary);
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -78,10 +78,11 @@
       cursor: pointer;
       width: 100%;
       min-height: 48px;
+      text-decoration: none;
       transition: background 0.2s;
     }
     .btn:hover {
-      background: #047857;
+      background: #059669;
     }
   </style>
 </head>
@@ -102,9 +103,9 @@
     <p>
       تعذر الاتصال بخادم منصة BOVIMOOVE في المزرعة. البيانات المحفوظة محلياً مؤمنة، وسيعاود النظام المزامنة التلقائية فور عودة الاتصال أو شبكة LoRa الميدانية.
     </p>
-    <button class="btn" onclick="window.location.reload()">
+    <a href="" class="btn">
       إعادة المحاولة الآن ↻
-    </button>
+    </a>
   </div>
 </body>
 </html>

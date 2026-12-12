@@ -12,6 +12,16 @@ export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  const clearAuthState = useCallback(() => {
+    setUser(null);
+    setActiveFarm(null);
+    setActiveFarmId(null);
+    setRole(null);
+    setPermissions([]);
+    setMemberships([]);
+    setIsAuthenticated(false);
+  }, []);
+
   const checkAuth = useCallback(async () => {
     try {
       const res = await api.getMe();
@@ -23,22 +33,18 @@ export function AuthProvider({ children }) {
         setPermissions(res.permissions || []);
         setMemberships(res.memberships || []);
         setIsAuthenticated(true);
+        return true;
       } else {
-        setUser(null);
-        setActiveFarm(null);
-        setActiveFarmId(null);
-        setRole(null);
-        setPermissions([]);
-        setMemberships([]);
-        setIsAuthenticated(false);
+        clearAuthState();
+        return false;
       }
     } catch {
-      setUser(null);
-      setIsAuthenticated(false);
+      clearAuthState();
+      return false;
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [clearAuthState]);
 
   useEffect(() => {
     let ignore = false;
@@ -56,19 +62,12 @@ export function AuthProvider({ children }) {
             setMemberships(res.memberships || []);
             setIsAuthenticated(true);
           } else {
-            setUser(null);
-            setActiveFarm(null);
-            setActiveFarmId(null);
-            setRole(null);
-            setPermissions([]);
-            setMemberships([]);
-            setIsAuthenticated(false);
+            clearAuthState();
           }
         }
       } catch {
         if (!ignore) {
-          setUser(null);
-          setIsAuthenticated(false);
+          clearAuthState();
         }
       } finally {
         if (!ignore) {
@@ -79,69 +78,71 @@ export function AuthProvider({ children }) {
 
     initAuth();
 
-    const handleUnauthorized = () => {
-      setUser(null);
-      setActiveFarm(null);
-      setActiveFarmId(null);
-      setRole(null);
-      setPermissions([]);
-      setMemberships([]);
-      setIsAuthenticated(false);
-    };
-
-    window.addEventListener('cowmonitor:unauthorized', handleUnauthorized);
+    window.addEventListener('cowmonitor:unauthorized', clearAuthState);
     return () => {
       ignore = true;
-      window.removeEventListener('cowmonitor:unauthorized', handleUnauthorized);
+      window.removeEventListener('cowmonitor:unauthorized', clearAuthState);
     };
-  }, []);
+  }, [clearAuthState]);
 
-  const login = async (email, password) => {
+  const login = useCallback(async (email, password) => {
     const res = await api.login(email, password);
     if (res && res.success) {
+      const matchedMembership = (res.memberships || []).find(m => m.farm_id === res.activeFarmId);
       setUser(res.user);
+      setActiveFarm(matchedMembership ? { id: matchedMembership.farm_id, name: matchedMembership.farm_name, location: matchedMembership.farm_location } : null);
       setActiveFarmId(res.activeFarmId);
       setRole(res.role);
       setPermissions(res.permissions || []);
       setMemberships(res.memberships || []);
+
+      // Fetch full active farm details before marking authenticated, without wiping login on transient network errors
+      try {
+        const meRes = await api.getMe();
+        if (meRes && meRes.success && meRes.user) {
+          setUser(meRes.user);
+          setActiveFarm(meRes.activeFarm);
+          setActiveFarmId(meRes.activeFarmId);
+          setRole(meRes.role);
+          setPermissions(meRes.permissions || []);
+          setMemberships(meRes.memberships || []);
+        } else if (meRes?.isAuthError) {
+          clearAuthState();
+          return { success: false, error: meRes.error || 'تعذر التحقق من الجلسة' };
+        }
+      } catch {
+        // Retain login state populated from /auth/login response on transient error
+      }
       setIsAuthenticated(true);
-      // Fetch full active farm details
-      await checkAuth();
       return { success: true };
     }
     return { success: false, error: res?.error || 'فشل تسجيل الدخول' };
-  };
+  }, [clearAuthState]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await api.logout();
     } finally {
-      setUser(null);
-      setActiveFarm(null);
-      setActiveFarmId(null);
-      setRole(null);
-      setPermissions([]);
-      setMemberships([]);
-      setIsAuthenticated(false);
+      clearAuthState();
     }
-  };
+  }, [clearAuthState]);
 
-  const switchFarm = async (targetFarmId) => {
+  const switchFarm = useCallback(async (targetFarmId) => {
     const res = await api.switchFarm(targetFarmId);
     if (res && res.success) {
       setActiveFarmId(res.activeFarmId);
       setActiveFarm(res.activeFarm);
       setRole(res.role);
       setPermissions(res.permissions || []);
-      return { success: true, message: res.message };
+      return { success: true, message: res.message, role: res.role };
     }
     return { success: false, error: res?.error || 'تعذر تبديل المزرعة' };
-  };
+  }, []);
 
-  const hasPermission = (permissionName) => {
+  const hasPermission = useCallback((permissionName) => {
     if (user?.isSystemAdmin) return true;
     return permissions.includes(permissionName);
-  };
+  }, [user?.isSystemAdmin, permissions]);
 
   return (
     <AuthContext.Provider value={{

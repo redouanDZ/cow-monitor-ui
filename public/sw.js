@@ -23,27 +23,19 @@ const PRECACHE_ASSETS = [
 // 1. Install & Precache
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS);
-    })
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 // 2. Activate & Purge Outdated Caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    })
+    caches.keys()
+      .then((keys) => Promise.all(keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : undefined))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 // 3. Stale-While-Revalidate for Assets & Network-First for Navigation
@@ -60,25 +52,25 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
-        .catch(() => caches.match('/index.html'))
-        .then((res) => res || caches.match('/offline.html'))
-        .catch(() => caches.match('/offline.html'))
+        .then((res) => (res && res.ok ? res : caches.match('/index.html').then((c) => c || res)))
+        .catch(() => caches.match('/index.html').then((res) => res || caches.match('/offline.html')))
     );
     return;
   }
 
-  // Static Assets: Stale-While-Revalidate
+  // Static Assets: Stale-While-Revalidate (guard against caching HTML fallback responses)
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.match(req).then((cachedResponse) => {
         const fetchPromise = fetch(req)
           .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
+            const ct = networkResponse?.headers?.get('content-type') || '';
+            if (networkResponse && networkResponse.ok && !ct.includes('text/html')) {
               cache.put(req, networkResponse.clone());
             }
             return networkResponse;
           })
-          .catch(() => cachedResponse);
+          .catch(() => cachedResponse || new Response('Offline', { status: 503, statusText: 'Service Unavailable' }));
 
         return cachedResponse || fetchPromise;
       });

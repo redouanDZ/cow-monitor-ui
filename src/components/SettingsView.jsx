@@ -53,13 +53,22 @@ export default function SettingsView({ farmStats, onRefresh }) {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('farmer');
   const [inviteResult, setInviteResult] = useState(null);
+  const [inviteError, setInviteError] = useState('');
   const [copied, setCopied] = useState(false);
+  const timersRef = useRef([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => clearTimeout(id));
+    };
+  }, []);
 
   // Invite Modal Accessibility
   const inviteModalRef = useRef(null);
   useModalAccessibility({
     isOpen: isInviteModalOpen,
-    onClose: () => { setIsInviteModalOpen(false); setInviteResult(null); },
+    onClose: () => { setIsInviteModalOpen(false); setInviteResult(null); setInviteError(''); },
     modalRef: inviteModalRef
   });
 
@@ -104,7 +113,8 @@ export default function SettingsView({ farmStats, onRefresh }) {
   const handleTestAlert = () => {
     setTestAlertPlaying(true);
     sound.playCriticalAlert();
-    setTimeout(() => setTestAlertPlaying(false), 800);
+    const id = setTimeout(() => setTestAlertPlaying(false), 800);
+    timersRef.current.push(id);
   };
 
   const handleSaveSettings = async (e) => {
@@ -146,7 +156,8 @@ export default function SettingsView({ farmStats, onRefresh }) {
         if (typeof onRefresh === 'function') {
           await onRefresh();
         }
-        setTimeout(() => setSaved(false), 2500);
+        const id = setTimeout(() => setSaved(false), 2500);
+        timersRef.current.push(id);
       } else {
         setErrorMsg(res?.error || 'تعذر حفظ الإعدادات في الخادم');
       }
@@ -159,26 +170,31 @@ export default function SettingsView({ farmStats, onRefresh }) {
 
   const handleCreateInvite = async (e) => {
     e.preventDefault();
-    setErrorMsg('');
+    setInviteError('');
     try {
       const targetFarmId = activeFarmId || activeFarm?.id || 'farm-default';
       const res = await api.createInvitation(targetFarmId, inviteEmail, inviteRole);
       if (res && res.success) {
         setInviteResult(res);
       } else {
-        setErrorMsg(res?.error || 'تعذر إنشاء رابط الدعوة');
+        setInviteError(res?.error || 'تعذر إنشاء رابط الدعوة');
       }
     } catch (err) {
-      setErrorMsg(err.message || 'حدث خطأ أثناء إرسال الدعوة');
+      setInviteError(err.message || 'حدث خطأ أثناء إرسال الدعوة');
     }
   };
 
-  const copyInviteLink = () => {
+  const copyInviteLink = async () => {
     if (!inviteResult?.inviteUrl) return;
     const fullUrl = `${window.location.origin}${inviteResult.inviteUrl}`;
-    navigator.clipboard.writeText(fullUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopied(true);
+      const id = setTimeout(() => setCopied(false), 2500);
+      timersRef.current.push(id);
+    } catch {
+      setInviteError('تعذر النسخ التلقائي إلى الحافظة، يرجى النسخ يدوياً');
+    }
   };
 
   const handleRoleChange = async (userId, newRole) => {
@@ -653,6 +669,25 @@ export default function SettingsView({ farmStats, onRefresh }) {
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px' }}>
               سيتم إنشاء رابط دعوة آمن ومشفر صالح لمدة 72 ساعة، يمكنك مشاركته مع العضو عبر واتساب أو البريد.
             </p>
+
+            {inviteError && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--critical-light)',
+                border: '1px solid var(--critical-border)',
+                color: 'var(--critical-text)',
+                fontSize: '13px',
+                fontWeight: '600',
+                marginBottom: '14px'
+              }}>
+                <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                <span>{inviteError}</span>
+              </div>
+            )}
 
             {!inviteResult ? (
               <form onSubmit={handleCreateInvite} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

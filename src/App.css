@@ -220,6 +220,24 @@
   50% { opacity: 0.3; }
 }
 
+@keyframes spin-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin-icon {
+  animation: spin-rotate 1s linear infinite;
+}
+
+.loading-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--border-card);
+  border-top-color: var(--primary);
+  animation: spin-rotate 0.8s linear infinite;
+}
+
 /* Main Content Area */
 .main-wrapper {
   flex: 1;

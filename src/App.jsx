@@ -181,6 +181,18 @@ export default function App() {
         setAlerts(prev => (prev.some(a => a.id === newAlert.id) ? prev : [newAlert, ...prev]));
         sound.playCriticalAlert();
       },
+      onNewShadowAlert: (shadowAlert) => {
+        if (role === 'vet' || role === 'owner' || user?.isSystemAdmin) {
+          setAlerts(prev => (prev.some(a => a.id === shadowAlert.id) ? prev : [shadowAlert, ...prev]));
+        }
+      },
+      onAlertReviewed: (data) => {
+        if (!data?.alertId || !data?.review) return;
+        const shouldAck = data.review.verdict === 'confirmed' || data.review.verdict === 'false_positive';
+        setAlerts(prev => prev.map(a => a.id === data.alertId
+          ? { ...a, latestReview: data.review, ...(shouldAck ? { acknowledged: true } : {}) }
+          : a));
+      },
       onCowAdded: () => {
         loadBackendData();
       },
@@ -196,23 +208,33 @@ export default function App() {
       onSettingsUpdated: (updatedSettings) => {
         setFarmStats(prev => prev ? ({ ...prev, ...updatedSettings }) : updatedSettings);
       },
+      onPregnancyConfirmed: () => {
+        loadBackendData();
+      },
       onDeviceOffline: (data) => {
         setDevices(prev => prev.map(d => (
           d.deviceId === data.deviceId || d.id === data.deviceId || d.device_id === data.deviceId
         ) ? { ...d, status: 'offline' } : d));
-        if (data.alert) {
-          setAlerts(prev => (prev.some(a => a.id === data.alert.id) ? prev : [data.alert, ...prev]));
-          sound.playCriticalAlert();
-        }
+      },
+      onSessionTerminated: () => {
+        setSelectedCow(null);
+        setIsAddCowOpen(false);
       }
     });
 
     return () => disconnectWs();
-  }, [isAuthenticated, activeFarmId, loadBackendData]);
+  }, [isAuthenticated, activeFarmId, role, user?.isSystemAdmin, loadBackendData]);
+
+  // Guard activeTab during render if farm/role changed so farmer cannot stay on quality tab
+  const canSeeQuality = role === 'vet' || role === 'owner' || Boolean(user?.isSystemAdmin);
+  const currentTab = (activeTab === 'quality' && !canSeeQuality) ? 'farmer' : activeTab;
 
   const handleAcknowledgeAlert = async (alertId) => {
     setAlerts(prev => prev.map(a => a.id === alertId ? { ...a, acknowledged: true } : a));
-    await api.acknowledgeAlert(alertId);
+    const res = await api.acknowledgeAlert(alertId);
+    if (!res || !res.success) {
+      setAlerts(prev => prev.map(a => a.id === alertId ? { ...a, acknowledged: false } : a));
+    }
   };
 
   const handleAddCow = async (newCow) => {
@@ -228,9 +250,16 @@ export default function App() {
     const targetFarmId = e.target.value;
     if (targetFarmId && targetFarmId !== activeFarmId) {
       setSwitchingFarm(true);
-      await switchFarm(targetFarmId);
-      await loadBackendData();
-      setSwitchingFarm(false);
+      setSelectedCow(null);
+      setIsAddCowOpen(false);
+      try {
+        const res = await switchFarm(targetFarmId);
+        if (res?.success && res.role === 'farmer' && !user?.isSystemAdmin && activeTab === 'quality') {
+          setActiveTab('farmer');
+        }
+      } finally {
+        setSwitchingFarm(false);
+      }
     }
   };
 
@@ -351,7 +380,8 @@ export default function App() {
     );
   }
 
-  const unreadAlertsCount = alerts.filter(a => !a.acknowledged).length;
+  const canSeeShadow = role === 'vet' || role === 'owner' || Boolean(user?.isSystemAdmin);
+  const unreadAlertsCount = alerts.filter(a => !a.acknowledged && (canSeeShadow || !a.isShadow)).length;
 
   const getRoleLabel = () => {
     if (user?.isSystemAdmin) return '👑 مدير عام النظام';
@@ -364,7 +394,7 @@ export default function App() {
   };
 
   const getPageTitle = () => {
-    switch (activeTab) {
+    switch (currentTab) {
       case 'farmer': return { title: 'واجهة الفلاح الميدانية البسيطة 🚜', subtitle: 'موجز فوري بألوان واضحة بدون تعقيد تقني' };
       case 'dashboard': return { title: 'لوحة القيادة والتحليلات المتقدمة', subtitle: 'نظرة عامة على حالة القطيع وبث أجهزة الـ ESP32 اللحظي' };
       case 'herd': return { title: 'إدارة قطيع الأبقار', subtitle: 'سجل الأبقار، التوزيع، والفحوصات الحيوية' };
@@ -382,7 +412,7 @@ export default function App() {
     <div className="app-container">
       {/* Sidebar Navigation */}
       <Sidebar 
-        activeTab={activeTab} 
+        activeTab={currentTab} 
         setActiveTab={setActiveTab} 
         unreadAlertsCount={unreadAlertsCount}
         farmStats={farmStats}
@@ -479,7 +509,7 @@ export default function App() {
             </div>
 
             {/* Quick Switch Button between Farmer and Dashboard */}
-            {activeTab === 'farmer' ? (
+            {currentTab === 'farmer' ? (
               <button 
                 onClick={() => setActiveTab('dashboard')} 
                 className="action-btn"
@@ -528,7 +558,7 @@ export default function App() {
                     justifyContent: 'center'
                   }}
                 >
-                  {unreadAlertsCount}
+                  {unreadAlertsCount > 99 ? '99+' : unreadAlertsCount}
                 </span>
               )}
             </button>
@@ -537,15 +567,16 @@ export default function App() {
 
         {/* View Routing */}
         <React.Suspense fallback={<SuspenseLoader />}>
-          {activeTab === 'farmer' && (
+          {currentTab === 'farmer' && (
             <FarmerView 
               cows={cows}
               alerts={alerts}
+              farmStats={farmStats}
               onSelectCow={(cow) => setSelectedCow(cow)}
             />
           )}
 
-          {activeTab === 'dashboard' && (
+          {currentTab === 'dashboard' && (
             <DashboardView 
               farmStats={farmStats} 
               cows={cows} 
@@ -555,7 +586,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'herd' && (
+          {currentTab === 'herd' && (
             <HerdView 
               cows={cows}
               onSelectCow={(cow) => setSelectedCow(cow)}
@@ -563,8 +594,9 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'alerts' && (
+          {currentTab === 'alerts' && (
             <AlertsView 
+              key={`${activeFarmId || 'default'}-${role || 'member'}`}
               alerts={alerts}
               onAcknowledgeAlert={handleAcknowledgeAlert}
               onSelectCowTag={(tag) => {
@@ -574,11 +606,11 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'quality' && (
+          {currentTab === 'quality' && (
             <AlertQualityView />
           )}
 
-          {activeTab === 'devices' && (
+          {currentTab === 'devices' && (
             <DevicesView 
               devices={devices}
               onAddCowClick={() => setIsAddCowOpen(true)}
@@ -586,7 +618,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'settings' && (
+          {currentTab === 'settings' && (
             <SettingsView 
               key={activeFarmId || 'default'}
               farmStats={farmStats}
@@ -599,6 +631,7 @@ export default function App() {
             <CowDetailModal 
               cow={selectedCow} 
               onClose={() => setSelectedCow(null)} 
+              onRefresh={() => loadBackendData(false)}
             />
           )}
 

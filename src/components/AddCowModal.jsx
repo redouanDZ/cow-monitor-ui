@@ -1,8 +1,12 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { X, Plus, AlertCircle, Loader2, CheckCircle2, Copy, Check } from 'lucide-react';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useAuth } from '../context/useAuth';
 
 export default function AddCowModal({ onClose, onAddCow }) {
+  const { hasPermission } = useAuth();
+  const canPairCollar = hasPermission('pair_collar');
+
   const modalRef = useRef(null);
   useModalAccessibility({ isOpen: true, onClose, modalRef });
 
@@ -15,13 +19,23 @@ export default function AddCowModal({ onClose, onAddCow }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdCredentials, setCreatedCredentials] = useState(null);
   const [copiedField, setCopiedField] = useState('');
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const handleCopy = async (value, field) => {
     if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
       setCopiedField(field);
-      setTimeout(() => setCopiedField((prev) => (prev === field ? '' : prev)), 1800);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedField((prev) => (prev === field ? '' : prev));
+      }, 1800);
     } catch {
       setErrorMsg('تعذر النسخ التلقائي، يرجى النسخ يدوياً');
     }
@@ -29,8 +43,24 @@ export default function AddCowModal({ onClose, onAddCow }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!tagNumber.trim() || !name.trim()) {
+    const cleanTag = tagNumber.trim();
+    const cleanName = name.trim();
+    const cleanDev = deviceId.trim();
+
+    if (!cleanTag || !cleanName) {
       setErrorMsg('رقم القرط واسم البقرة مطلوبان');
+      return;
+    }
+    if (!/^[A-Za-z0-9_-]{1,20}$/.test(cleanTag)) {
+      setErrorMsg('رقم القرط يجب أن يحتوي على أحرف إنجليزية أو أرقام فقط (1 إلى 20 محرفاً)');
+      return;
+    }
+    if (cleanName.length > 50) {
+      setErrorMsg('اسم البقرة يجب ألا يتجاوز 50 حرفاً');
+      return;
+    }
+    if (cleanDev && !/^[A-Za-z0-9_-]{3,30}$/.test(cleanDev)) {
+      setErrorMsg('معرّف الطوق غير صالح (3 إلى 30 محرفاً إنجليزياً أو رقماً أو - أو _)');
       return;
     }
 
@@ -192,7 +222,11 @@ export default function AddCowModal({ onClose, onAddCow }) {
             </div>
 
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>
-              انسخ DEVICE_ID و SECRET_KEY وضعهما في كود ESP32 داخل Arduino IDE. يمكنك أيضاً رؤيتهما لاحقاً من صفحة الأجهزة.
+              {createdCredentials.secretKey
+                ? 'انسخ DEVICE_ID و SECRET_KEY وضعهما في كود ESP32 داخل Arduino IDE. يمكنك أيضاً رؤيتهما لاحقاً من صفحة الأجهزة.'
+                : (canPairCollar
+                    ? 'تم ربط الطوق بنجاح. يمكنك استعراض المفتاح السري لاحقاً من صفحة الأجهزة.'
+                    : 'تم تسجيل البقرة وربط معرّف الطوق بنجاح. يمكن لمالك المزرعة استخراج المفتاح السري للطوق من صفحة الأجهزة.')}
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -216,6 +250,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
                 id="cow-tag-number"
                 type="text"
                 required
+                maxLength={20}
                 placeholder="مثال: 1099"
                 value={tagNumber}
                 onChange={(e) => setTagNumber(e.target.value)}
@@ -232,6 +267,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
                 id="cow-name"
                 type="text"
                 required
+                maxLength={50}
                 placeholder="مثال: ياسمينة"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -289,6 +325,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
               <input
                 id="cow-device-id"
                 type="text"
+                maxLength={30}
                 placeholder="مثال: ESP32-CM-9A4B (يُولد تلقائياً إن تُرك فارغاً)"
                 value={deviceId}
                 onChange={(e) => setDeviceId(e.target.value)}

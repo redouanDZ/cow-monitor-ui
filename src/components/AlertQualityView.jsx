@@ -127,21 +127,21 @@ export default function AlertQualityView() {
           {/* Time range filter */}
           <div className="filter-pill-group">
             <button
-              onClick={() => setTimeRange('7d')}
+              onClick={() => { setLoading(true); setTimeRange('7d'); }}
               aria-label="عرض آخر 7 أيام"
               className={`filter-pill-btn ${timeRange === '7d' ? 'active' : ''}`}
             >
               7 أيام
             </button>
             <button
-              onClick={() => setTimeRange('30d')}
+              onClick={() => { setLoading(true); setTimeRange('30d'); }}
               aria-label="عرض آخر 30 يوماً"
               className={`filter-pill-btn ${timeRange === '30d' ? 'active' : ''}`}
             >
               30 يوماً
             </button>
             <button
-              onClick={() => setTimeRange('90d')}
+              onClick={() => { setLoading(true); setTimeRange('90d'); }}
               aria-label="عرض آخر 90 يوماً"
               className={`filter-pill-btn ${timeRange === '90d' ? 'active' : ''}`}
             >
@@ -246,7 +246,7 @@ export default function AlertQualityView() {
             <div className="glass-card" style={{ padding: '18px', borderRight: '4px solid #8b5cf6' }}>
               <div className="stat-metric-title">وسيط سرعة استجابة الطبيب</div>
               <div style={{ fontSize: '28px', fontWeight: '900', marginTop: '6px', color: '#7c3aed' }}>
-                {metrics.summary?.medianResponseMinutes !== null ? `${metrics.summary.medianResponseMinutes} د` : '—'}
+                {metrics.summary?.medianResponseMinutes != null ? `${metrics.summary.medianResponseMinutes} د` : '—'}
               </div>
               <div className="stat-metric-sub">
                 الزمن بين إطلاق التنبيه والمراجعة السريرية
@@ -436,7 +436,7 @@ export default function AlertQualityView() {
                     <div>
                       • معدل الإنذارات الكاذبة: <strong style={{ color: 'var(--text-main)' }}>{falseAlertsPerCowPerWeek}</strong> تنبيه / بقرة / أسبوع
                     </div>
-                    {medianResponseMinutes !== null && (
+                    {medianResponseMinutes != null && (
                       <div>
                         • وسيط زمن استجابة الطبيب: <strong style={{ color: 'var(--text-main)' }}>{medianResponseMinutes}</strong> دقيقة
                       </div>
@@ -473,24 +473,26 @@ export default function AlertQualityView() {
                 const isSufficient = w.hasSufficientData;
 
                 return (
-                  <div key={idx} style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                  <div key={idx} style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end' }}>
                     <div style={{ fontSize: '12px', fontWeight: '800', marginBottom: '6px', color: isSufficient ? '#10b981' : 'var(--text-muted)' }}>
                       {isSufficient ? `${w.precision}%` : (w.n > 0 ? `${w.precision}%*` : '—')}
                     </div>
-                    <div
-                      style={{
-                        width: '100%',
-                        maxWidth: '44px',
-                        height: `${heightPercent}%`,
-                        background: isSufficient 
-                          ? 'linear-gradient(180deg, #10b981 0%, #059669 100%)' 
-                          : (w.n > 0 ? 'linear-gradient(180deg, #f59e0b 0%, #d97706 100%)' : 'rgba(255,255,255,0.05)'),
-                        borderRadius: '6px 6px 0 0',
-                        minHeight: '10px',
-                        transition: 'height 0.4s ease'
-                      }}
-                      title={`${w.weekLabel}: ${w.tp} مؤكد / ${w.n} مراجع`}
-                    />
+                    <div style={{ width: '100%', height: '110px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+                      <div
+                        style={{
+                          width: '100%',
+                          maxWidth: '44px',
+                          height: `${heightPercent}%`,
+                          background: isSufficient 
+                            ? 'linear-gradient(180deg, #10b981 0%, #059669 100%)' 
+                            : (w.n > 0 ? 'linear-gradient(180deg, #f59e0b 0%, #d97706 100%)' : 'var(--surface-subtle)'),
+                          borderRadius: '6px 6px 0 0',
+                          minHeight: '10px',
+                          transition: 'height 0.4s ease'
+                        }}
+                        title={`${w.weekLabel}: ${w.tp} مؤكد / ${w.n} مراجع`}
+                      />
+                    </div>
                     <div style={{ fontSize: '11px', fontWeight: '700', marginTop: '8px', color: 'var(--text-main)' }}>
                       {w.weekLabel}
                     </div>

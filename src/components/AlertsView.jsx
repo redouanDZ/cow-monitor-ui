@@ -425,6 +425,18 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         <HelpCircle size={16} />
                         <span>غير متأكد ؟</span>
                       </button>
+
+                      {!alert.acknowledged && (
+                        <button
+                          onClick={() => onAcknowledgeAlert && onAcknowledgeAlert(alert.id)}
+                          className="action-btn"
+                          aria-label="تأكيد الاطلاع وإغلاق التنبيه"
+                          style={{ minHeight: '44px', padding: '10px 14px', fontSize: '13px' }}
+                        >
+                          <Check size={16} />
+                          <span>تأكيد الاطلاع</span>
+                        </button>
+                      )}
                     </div>
                   )}
 

@@ -11,6 +11,11 @@ import { useEffect, useRef } from 'react';
  */
 export function useModalAccessibility({ isOpen = true, onClose, modalRef }) {
   const previousActiveElement = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -18,18 +23,26 @@ export function useModalAccessibility({ isOpen = true, onClose, modalRef }) {
     // 1. Save element that had focus before opening modal
     previousActiveElement.current = document.activeElement;
 
-    // 2. Prevent background scrolling
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    // 2. Reference-counted body scroll lock (safe for nested modals)
+    const currentLocks = Number(document.body.dataset.modalLockCount || '0');
+    if (currentLocks === 0) {
+      document.body.dataset.modalOriginalOverflow = document.body.style.overflow || '';
+      document.body.style.overflow = 'hidden';
+    }
+    document.body.dataset.modalLockCount = String(currentLocks + 1);
 
-    // 3. Focus first focusable element inside modal
+    // 3. Focus first visible, enabled focusable element inside modal
     const focusableSelectors = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    const getFocusable = () => {
+      if (!modalRef.current) return [];
+      return Array.from(modalRef.current.querySelectorAll(focusableSelectors))
+        .filter(el => !el.disabled && el.offsetParent !== null);
+    };
+
     const timer = setTimeout(() => {
-      if (modalRef.current) {
-        const focusableElements = modalRef.current.querySelectorAll(focusableSelectors);
-        if (focusableElements.length > 0) {
-          focusableElements[0].focus();
-        }
+      const focusableElements = getFocusable();
+      if (focusableElements.length > 0) {
+        focusableElements[0].focus();
       }
     }, 50);
 
@@ -37,16 +50,15 @@ export function useModalAccessibility({ isOpen = true, onClose, modalRef }) {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (typeof onClose === 'function') {
-          onClose();
+        if (typeof onCloseRef.current === 'function') {
+          onCloseRef.current();
         }
         return;
       }
 
       if (e.key === 'Tab') {
         if (!modalRef.current) return;
-        const focusableElements = Array.from(modalRef.current.querySelectorAll(focusableSelectors))
-          .filter(el => !el.disabled && el.offsetParent !== null);
+        const focusableElements = getFocusable();
 
         if (focusableElements.length === 0) {
           e.preventDefault();
@@ -55,16 +67,15 @@ export function useModalAccessibility({ isOpen = true, onClose, modalRef }) {
 
         const firstElement = focusableElements[0];
         const lastElement = focusableElements[focusableElements.length - 1];
+        const insideModal = modalRef.current.contains(document.activeElement);
 
         if (e.shiftKey) {
-          // Shift + Tab: if on first element, wrap to last
-          if (document.activeElement === firstElement) {
+          if (!insideModal || document.activeElement === firstElement) {
             e.preventDefault();
             lastElement.focus();
           }
         } else {
-          // Tab: if on last element, wrap to first
-          if (document.activeElement === lastElement) {
+          if (!insideModal || document.activeElement === lastElement) {
             e.preventDefault();
             firstElement.focus();
           }
@@ -74,14 +85,20 @@ export function useModalAccessibility({ isOpen = true, onClose, modalRef }) {
 
     window.addEventListener('keydown', handleKeyDown);
 
-    // Cleanup: restore body scroll and return focus
+    // Cleanup: decrement scroll lock and restore focus
     return () => {
       clearTimeout(timer);
-      document.body.style.overflow = originalOverflow;
+      const remaining = Math.max(0, Number(document.body.dataset.modalLockCount || '1') - 1);
+      document.body.dataset.modalLockCount = String(remaining);
+      if (remaining === 0) {
+        document.body.style.overflow = document.body.dataset.modalOriginalOverflow || '';
+        delete document.body.dataset.modalOriginalOverflow;
+        delete document.body.dataset.modalLockCount;
+      }
       window.removeEventListener('keydown', handleKeyDown);
       if (previousActiveElement.current && typeof previousActiveElement.current.focus === 'function') {
         previousActiveElement.current.focus();
       }
     };
-  }, [isOpen, onClose, modalRef]);
+  }, [isOpen, modalRef]);
 }

@@ -11,16 +11,33 @@ import {
 
 const CameraScannerModal = React.lazy(() => import('./CameraScannerModal'));
 
-export default function FarmerView({ cows, alerts = [], onSelectCow }) {
+export default function FarmerView({ cows, alerts = [], farmStats = null, onSelectCow }) {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [vetPhoneNotice, setVetPhoneNotice] = useState('');
 
   const sickCows = cows.filter(c => c.status === 'treatment');
   const heatCows = cows.filter(c => c.status === 'estrus');
   const healthyCount = Math.max(0, cows.length - sickCows.length - heatCows.length);
 
-  // Helper to render small clear badge if alert was reviewed by vet
+  const thiValue = typeof farmStats?.thiIndex === 'number' ? farmStats.thiIndex : null;
+  const thiTitle = thiValue === null
+    ? 'حالة القطيع الميدانية: المتابعة اليومية نشطة'
+    : thiValue >= 72
+      ? `تنبيه إجهاد حراري (مؤشر THI: ${thiValue}) ☀️`
+      : `مناخ الحظائر معتدل (مؤشر THI: ${thiValue}) 🌿`;
+  const thiAdvice = farmStats?.thiStatus || (
+    thiValue !== null && thiValue >= 72
+      ? 'يُرجى تشغيل مراوح الحظائر وتوفير مياه شرب باردة لتفادي انخفاض إنتاج الحليب.'
+      : 'الظروف الحرارية مناسبة؛ واصل المراقبة الروتينية والتأكد من نظافة المعالف والمشارب.'
+  );
+
+  // Helper to render small clear badge if latest non-shadow alert was reviewed by vet
   const getCowReviewBadge = (cow, alertType) => {
-    const alert = alerts.find(a => (a.cowId === cow.id || a.tagNumber === cow.tagNumber) && (!alertType || a.type === alertType));
+    const alert = alerts.find(a =>
+      !a.isShadow &&
+      (a.cowId === cow.id || a.tagNumber === cow.tagNumber) &&
+      (!alertType || a.type === alertType)
+    );
     const review = alert?.latestReview;
     if (!review) return null;
 
@@ -81,15 +98,15 @@ export default function FarmerView({ cows, alerts = [], onSelectCow }) {
           </div>
           <div>
             <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#92400e' }}>
-              نصيحة اليوم الميدانية: الجو حار اليوم (31°C) ☀️
+              {thiTitle}
             </h2>
             <p style={{ fontSize: '15px', color: '#78350f', marginTop: '4px', fontWeight: '600' }}>
-              يُرجى تشغيل مراوح الحظائر ورش رذاذ الماء لتفادي انخفاض كميات الحليب.
+              {thiAdvice}
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button 
             onClick={() => setIsScannerOpen(true)}
             className="action-btn farmer-btn-large action-btn-primary"
@@ -100,17 +117,36 @@ export default function FarmerView({ cows, alerts = [], onSelectCow }) {
             <span>مسح قرط البقرة بالكاميرا 📷</span>
           </button>
 
-          <a 
-            href="tel:+213555123456" 
-            className="action-btn farmer-btn-large" 
-            aria-label="اتصال بالطبيب البيطري"
-            style={{ background: '#ffffff', color: '#dc2626', borderColor: '#fca5a5', textDecoration: 'none', minHeight: '44px', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-          >
-            <Phone size={20} />
-            <span>اتصال بالطبيب البيطري 📞</span>
-          </a>
+          {farmStats?.vetPhone ? (
+            <a 
+              href={`tel:${farmStats.vetPhone}`} 
+              className="action-btn farmer-btn-large" 
+              aria-label="اتصال بالطبيب البيطري"
+              style={{ background: '#ffffff', color: '#dc2626', borderColor: '#fca5a5', textDecoration: 'none', minHeight: '44px', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+            >
+              <Phone size={20} />
+              <span>اتصال بالطبيب البيطري 📞</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setVetPhoneNotice('لم يتم ضبط رقم هاتف الطبيب البيطري في إعدادات المزرعة بعد.')}
+              className="action-btn farmer-btn-large"
+              aria-label="معلومات الاتصال بالطبيب البيطري"
+              style={{ background: '#ffffff', color: '#dc2626', borderColor: '#fca5a5', minHeight: '44px', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+            >
+              <Phone size={20} />
+              <span>اتصال بالطبيب البيطري 📞</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {vetPhoneNotice && (
+        <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'var(--info-light)', border: '1px solid var(--info-border)', color: 'var(--info-text)', fontSize: '13px', fontWeight: '700' }}>
+          {vetPhoneNotice}
+        </div>
+      )}
 
       {/* 1. RED SECTION: SICK COWS NEEDING CHECKUP */}
       <div className="farmer-big-card farmer-red-card" style={{ marginBottom: '20px' }}>
@@ -258,7 +294,7 @@ export default function FarmerView({ cows, alerts = [], onSelectCow }) {
       {isScannerOpen && (
         <React.Suspense fallback={
           <div className="modal-backdrop" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div className="glass-card" style={{ padding: '24px', textAlign: 'center', color: '#fff' }}>
+            <div className="glass-card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-main)' }}>
               <div className="loading-spinner" style={{ margin: '0 auto 12px auto' }} />
               <div>جاري تحميل الكاميرا والماسح الضوئي...</div>
             </div>

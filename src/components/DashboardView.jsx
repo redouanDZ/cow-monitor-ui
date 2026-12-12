@@ -21,9 +21,9 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
   const avgAct = stats.avgActivity ?? (cows.length > 0
     ? Math.round(cows.reduce((sum, c) => sum + (Number(c.activityIndex) || 0), 0) / cows.length)
     : 0);
-  const thiVal = stats.thiIndex ?? 71.4;
+  const thiVal = stats.thiIndex ?? '—';
 
-  // توليد نقاط المنحنى ديناميكياً من قياسات القطيع الحالية (الحركة والحرارة)
+  // مقارنة قياسات الحركة والحرارة عبر عينة من القطيع الحالي
   const sampleCows = cows.slice(0, 6);
   const actPoints = sampleCows.length > 1
     ? sampleCows.map((c, idx) => {
@@ -32,9 +32,11 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
         const y = Math.max(25, Math.min(155, Math.round(160 - ((act - 30) / 230) * 125)));
         return { x, y };
       })
-    : [{ x: 0, y: 110 }, { x: 250, y: 80 }, { x: 500, y: 85 }];
+    : sampleCows.length === 1
+      ? [{ x: 250, y: Math.max(25, Math.min(155, Math.round(160 - (((Number(sampleCows[0].activityIndex) || 100) - 30) / 230) * 125))) }]
+      : [];
   const actPath = actPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-  const actArea = `${actPath} L 500 170 L 0 170 Z`;
+  const actArea = actPoints.length > 1 ? `${actPath} L 500 170 L 0 170 Z` : '';
 
   const tempPoints = sampleCows.length > 1
     ? sampleCows.map((c, idx) => {
@@ -43,9 +45,11 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
         const y = Math.max(25, Math.min(155, Math.round(145 - ((t - 37.5) / 3.5) * 105)));
         return { x, y };
       })
-    : [{ x: 0, y: 90 }, { x: 250, y: 85 }, { x: 500, y: 82 }];
+    : sampleCows.length === 1
+      ? [{ x: 250, y: Math.max(25, Math.min(155, Math.round(145 - (((Number(sampleCows[0].temperature) || 38.5) - 37.5) / 3.5) * 105))) }]
+      : [];
   const tempPath = tempPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-  const tempArea = `${tempPath} L 500 170 L 0 170 Z`;
+  const tempArea = tempPoints.length > 1 ? `${tempPath} L 500 170 L 0 170 Z` : '';
 
   return (
     <div className="content-body">
@@ -145,6 +149,11 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
           </div>
 
           {/* Custom SVG Trend Chart */}
+          {sampleCows.length === 0 ? (
+            <div className="empty-state-box" style={{ padding: '40px 16px' }}>
+              لا توجد أبقار مسجلة لعرض مؤشراتها الحيوية بعد.
+            </div>
+          ) : (
           <div style={{ position: 'relative', height: '220px', width: '100%', marginTop: '10px' }}>
             <svg viewBox="0 0 500 180" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
               <defs>
@@ -159,31 +168,30 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
               </defs>
 
               {/* Grid Lines */}
-              <line x1="0" y1="30" x2="500" y2="30" stroke="rgba(255,255,255,0.06)" strokeDasharray="4" />
-              <line x1="0" y1="80" x2="500" y2="80" stroke="rgba(255,255,255,0.06)" strokeDasharray="4" />
-              <line x1="0" y1="130" x2="500" y2="130" stroke="rgba(255,255,255,0.06)" strokeDasharray="4" />
+              <line x1="0" y1="30" x2="500" y2="30" stroke="var(--border-subtle)" strokeDasharray="4" />
+              <line x1="0" y1="80" x2="500" y2="80" stroke="var(--border-subtle)" strokeDasharray="4" />
+              <line x1="0" y1="130" x2="500" y2="130" stroke="var(--border-subtle)" strokeDasharray="4" />
 
               {/* Area 1: Activity / Movement */}
-              <path d={actArea} fill="url(#greenGrad)" />
-              <path d={actPath} fill="none" stroke="#10b981" strokeWidth="3" />
+              {actArea && <path d={actArea} fill="url(#greenGrad)" />}
+              {actPath && <path d={actPath} fill="none" stroke="#10b981" strokeWidth="3" />}
 
               {/* Area 2: Temperature Baseline */}
-              <path d={tempArea} fill="url(#cyanGrad)" />
-              <path d={tempPath} fill="none" stroke="#06b6d4" strokeWidth="2.5" strokeDasharray="2" />
+              {tempArea && <path d={tempArea} fill="url(#cyanGrad)" />}
+              {tempPath && <path d={tempPath} fill="none" stroke="#06b6d4" strokeWidth="2.5" strokeDasharray="2" />}
 
               {/* Data points */}
               {actPoints.map((p, idx) => (
-                <circle key={idx} cx={p.x} cy={p.y} r="4.5" fill="#10b981" stroke="#0e1a14" strokeWidth="2" />
+                <circle key={idx} cx={p.x} cy={p.y} r="4.5" fill="#10b981" stroke="var(--bg-card)" strokeWidth="2" />
               ))}
             </svg>
 
             {/* Labels under chart */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-dim)', fontSize: '12px', marginTop: '8px' }}>
-              {sampleCows.length > 1
-                ? sampleCows.map(c => <span key={c.id}>#{c.tagNumber}</span>)
-                : <><span>00:00</span><span>12:00</span><span>الآن</span></>}
+            <div style={{ display: 'flex', justifyContent: sampleCows.length > 1 ? 'space-between' : 'center', color: 'var(--text-dim)', fontSize: '12px', marginTop: '8px' }}>
+              {sampleCows.map(c => <span key={c.id}>#{c.tagNumber}</span>)}
             </div>
           </div>
+          )}
 
           {/* Chart Legend */}
           <div style={{ display: 'flex', gap: '24px', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-card)', fontSize: '13px', flexWrap: 'wrap' }}>

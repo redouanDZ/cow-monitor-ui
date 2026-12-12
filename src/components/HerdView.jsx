@@ -24,6 +24,16 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
 
+  const groupOptions = Array.from(new Set([
+    'حظيرة الحليب (أ)',
+    'حظيرة الحليب (ب)',
+    'حظيرة العزل الصحي',
+    'حظيرة التجفيف',
+    'حظيرة الأمهات الحوامل',
+    'حظيرة حديثي الولادة',
+    ...cows.map(c => c.group).filter(Boolean)
+  ]));
+
   const filteredCows = cows.filter(cow => {
     const q = searchQuery.trim().toLowerCase();
     const matchesSearch = !q ||
@@ -110,7 +120,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
       {/* Filter and Search Bar */}
       <div className="glass-card" style={{ padding: '16px 20px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1', minWidth: '280px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1', flexWrap: 'wrap', minWidth: 0 }}>
             <div style={{ position: 'relative', width: '100%', maxWidth: '360px' }}>
               <label htmlFor="herd-search-input" className="sr-only">
                 بحث برقم القرط، الاسم، أو معرف الطوق
@@ -156,12 +166,9 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                 style={{ minWidth: '160px' }}
               >
                 <option value="all">جميع الحظائر والمجموعات</option>
-                <option value="حظيرة الحليب (أ)">حظيرة الحليب (أ)</option>
-                <option value="حظيرة الحليب (ب)">حظيرة الحليب (ب)</option>
-                <option value="حظيرة العزل الصحي">حظيرة العزل الصحي</option>
-                <option value="حظيرة التجفيف">حظيرة التجفيف</option>
-                <option value="حظيرة الأمهات الحوامل">حظيرة الأمهات الحوامل</option>
-                <option value="حظيرة حديثي الولادة">حظيرة حديثي الولادة</option>
+                {groupOptions.map(g => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
               </select>
             </div>
           </div>
