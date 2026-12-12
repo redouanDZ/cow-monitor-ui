@@ -37,3 +37,9 @@ dist-ssr
 # Hardware Secrets
 **/secrets.h
 !**/secrets.h.example
+
+# Test & Deploy Artifacts
+playwright-report/
+test-results/
+coverage/
+.vercel/

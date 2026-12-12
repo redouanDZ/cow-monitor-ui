@@ -73,7 +73,7 @@ npm run simulate:collars
 ```
 
 - افتح متصفحك على: `http://localhost:5173`
-- يمكنك الدخول ببيانات المدير التي أنشأتها أو عبر حساب المزرعة الافتراضية.
+- سجّل الدخول ببيانات المدير التي أنشأتها عبر `npm run create-admin` (لا توجد حسابات أو كلمات مرور افتراضية ثابتة في النظام).
 
 ---
 
@@ -91,10 +91,10 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `TRUST_PROXY` | تفعيل الثقة برؤوس البروكسي العكسي Nginx/Caddy (`1` عند التشغيل خلف بروكسي) | `1` |
 | `SESSION_SECRET` | مفتاح تشفير كوكيز الجلسات والتوقيع الرقمي ($\ge 32$ حرفاً) | `9f8e7d6c5b4a3928...` |
 | `COOKIE_SECURE` | تفعيل خاصية HTTPS للكوكيز (`true` إلزامياً في الإنتاج) | `true` |
-| `COOKIE_SAME_SITE` | سياسة ملفات تعريف الارتباط ضد هجمات CSRF | `Lax` أو `Strict` |
-| `ALLOWED_ORIGINS` | قائمة النطاقات المصرح بها لطلبات API | `https://farm.cowmonitor.com` |
-| `FARM_SECRET_KEY` | المفتاح المشترك الميداني (يُستخدم للبوابات فقط) | مفتاح سداسي عشري 64 خانة |
-| `LORA_GATEWAY_SECRET`| مفتاح بوابات LoRa الميدانية المعتمدة (مقبول على `/lora-ingest` فقط) | مفتاح سداسي عشري 64 خانة |
+| `COOKIE_SAME_SITE` | سياسة ملفات تعريف الارتباط ضد هجمات CSRF | `Lax` (افتراضي) أو `Strict` أو `None` |
+| `ALLOWED_ORIGINS` | قائمة النطاقات المصرح بها لطلبات API | `https://your-bovimoove-domain.example` |
+| `FARM_SECRET_KEY` | مفتاح تهيئة إلزامي عند بدء تشغيل الخادم (طول $\ge 32$) | مفتاح سداسي عشري 64 خانة |
+| `LORA_GATEWAY_SECRET`| مفتاح بوابات LoRa الميدانية المعتمدة (مقبول على `/lora-ingest` فقط؛ أما أطواق Wi-Fi فتستخدم `devices.secret_key` الفردي) | مفتاح سداسي عشري 64 خانة |
 
 ---
 
@@ -128,6 +128,9 @@ server {
         proxy_set_header Connection "Upgrade";
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 86400s;
     }
 
     # خدمة ملفات الواجهة المجمعة (Vite Build)
@@ -145,14 +148,14 @@ server {
 تدعم المنظومة بروتوكولين للاتصال بالأطواق:
 
 ### 1. عبر شبكة Wi-Fi المباشرة (REST API):
-يرسل الطوق طلب `POST /api/telemetry/ingest` مع الترويسة `X-Signature` المتضمنة توقيع `HMAC-SHA256` فوق السلسلة المعيارية:
-`deviceId:timestamp:temperature:activityIndex:ruminationMinutes:battery:rssi`
+يرسل الطوق طلب `POST /api/telemetry/ingest` مع الترويسة `X-Signature` المتضمنة توقيع `HMAC-SHA256` بمفتاح الطوق الفردي (`devices.secret_key`) فوق السلسلة المعيارية (6 حقول، مع دعم `:seq:boot_id` الاختياري):
+`deviceId:timestamp:temperature:activityIndex:battery:rssi`
 
 ```cpp
-// كود ESP32 C++ لحساب التوقيع المعياري
-String canonical = deviceId + ":" + timestamp + ":" + String(temp, 2) + ":" + 
-                   String(activity) + ":" + String(rumination) + ":" + 
-                   String(battery) + ":" + String(rssi);
+// كود ESP32 C++ لحساب التوقيع المعياري (مع إزالة الأصفار الزائدة من الحرارة)
+String tempStr = formatFloatForHmac(temp); // مثل "38.5" وليس "38.50"
+String canonical = String(DEVICE_ID) + ":" + timestamp + ":" + tempStr + ":" +
+                   String(activity) + ":" + String(battery) + ":" + String(rssi);
 
 String signature = calculateHmacSha256(canonical, SECRET_KEY);
 http.addHeader("X-Signature", signature);
@@ -164,7 +167,7 @@ http.addHeader("Content-Type", "application/json");
 - البايتات 0-3: معرّف الجهاز المجزأ (`UInt32LE`).
 - البايتات 4-5: درجة الحرارة بالسنتيغراد (`UInt16LE`، مثال: `3850` تمثل `38.50°C`).
 - البايتات 6-7: مؤشر النشاط الحركي (`UInt16LE`).
-- البايتات 8-9: دقائق الاجترار اليومية (`UInt16LE`).
+- البايتات 8-9: حقل احتياطي/اختياري (`UInt16LE`، يُضبط على `0` عند الاعتماد على الحرارة والحركة فقط).
 - البايت 10: نسبة شحن البطارية (`UInt8` من 0 إلى 100).
 - البايت 11: رايات الحالة والإنذار (`UInt8 flags`).
 
@@ -187,6 +190,9 @@ npm run test:auth        # فحوصات نظام الصلاحيات RBAC، وع�
 npm run test:stage6      # فحص متطلبات المرحلة 6 الشامل (30 اختباراً)
 npm run test:ai          # فحوصات نماذج الذكاء الاصطناعي وكشف الشبق والحمى
 npm run test:reviews     # فحوصات مراجعات التنبيهات وفواصل ثقة ويلسون
+npm run test:lora        # فحوصات فك تشفير حزم LoRa الثنائية (12 بايت)
+npm run test:stage2      # فحوصات معالجة القياسات ومراقبة انقطاع الأطواق
+npm run test:e2e         # الفحص التكاملي الشامل للواجهة الخلفية وWebSockets
 npm run lint             # فحص جودة وشفرة الكود عبر OxLint (0 warnings / 0 errors)
 npm run build            # التأكد من نجاح تجميع الحزمة الإنتاجية
 ```

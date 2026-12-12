@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Cpu,
   Radio,
@@ -26,6 +26,12 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
   const [copiedField, setCopiedField] = useState('');
   const [rotatingId, setRotatingId] = useState(null);
   const [actionMessage, setActionMessage] = useState(null);
+  const timersRef = useRef([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => timers.forEach((id) => clearTimeout(id));
+  }, []);
 
   const onlineCount = devices.filter((d) => d.status === 'online').length;
   const offlineCount = devices.filter((d) => d.status === 'offline').length;
@@ -41,7 +47,8 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
         await onRefresh();
       }
     } finally {
-      setTimeout(() => setRefreshing(false), 400);
+      const id = setTimeout(() => setRefreshing(false), 400);
+      timersRef.current.push(id);
     }
   };
 
@@ -50,9 +57,10 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
     try {
       await navigator.clipboard.writeText(value);
       setCopiedField(fieldKey);
-      setTimeout(() => {
+      const id = setTimeout(() => {
         setCopiedField((prev) => (prev === fieldKey ? '' : prev));
       }, 1800);
+      timersRef.current.push(id);
     } catch {
       setActionMessage({ type: 'error', text: 'تعذر النسخ التلقائي، يرجى النسخ يدوياً' });
     }

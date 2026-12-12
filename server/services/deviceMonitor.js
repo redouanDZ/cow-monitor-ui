@@ -39,64 +39,72 @@ export function checkOfflineDevices(broadcast) {
       VALUES (?, ?, ?, 'device_offline', 'warning', ?, ?, ?, ?)
     `);
 
-    for (const collar of offlineCollars) {
-      // تحديث حالة الجهاز
-      updateStatusStmt.run(collar.id);
+    const pendingBroadcasts = [];
+    db.transaction(() => {
+      for (const collar of offlineCollars) {
+        const targetFarmId = collar.farmId || 'farm-default';
+        // تحديث حالة الجهاز
+        updateStatusStmt.run(collar.id);
 
-      let triggeredAlert = null;
+        let triggeredAlert = null;
 
-      // إذا كان الطوق مربوطاً ببقرة، إنشاء تنبيه "طوق منقطع"
-      if (collar.cowId) {
-        const existingAlert = checkAlertStmt.get(collar.cowId, collar.farmId || 'farm-default');
-        if (!existingAlert) {
-          const alertTitle = 'طوق منقطع عن الإرسال';
-          const alertDesc = `انقطع اتصال طوق البقرة ${collar.cowName || ''} (${collar.deviceId}) منذ أكثر من 15 دقيقة.`;
-          const alertTip = 'يرجى فحص شحن بطارية الطوق أو مدى التغطية اللاسلكية في الحظيرة.';
-          const nowIso = new Date().toISOString();
-          const alertRes = insertAlertStmt.run(
-            collar.cowId,
-            collar.cowTag,
-            collar.cowName,
-            alertTitle,
-            alertDesc,
-            alertTip,
-            collar.farmId || 'farm-default'
-          );
+        // إذا كان الطوق مربوطاً ببقرة، إنشاء تنبيه "طوق منقطع"
+        if (collar.cowId) {
+          const existingAlert = checkAlertStmt.get(collar.cowId, targetFarmId);
+          if (!existingAlert) {
+            const alertTitle = 'طوق منقطع عن الإرسال';
+            const alertDesc = `انقطع اتصال طوق البقرة ${collar.cowName || ''} (${collar.deviceId}) منذ أكثر من 15 دقيقة.`;
+            const alertTip = 'يرجى فحص شحن بطارية الطوق أو مدى التغطية اللاسلكية في الحظيرة.';
+            const nowIso = new Date().toISOString();
+            const alertRes = insertAlertStmt.run(
+              collar.cowId,
+              collar.cowTag,
+              collar.cowName,
+              alertTitle,
+              alertDesc,
+              alertTip,
+              targetFarmId
+            );
 
-          triggeredAlert = {
-            id: alertRes.lastInsertRowid,
-            cowId: collar.cowId,
-            tagNumber: collar.cowTag,
-            cowName: collar.cowName,
-            type: 'device_offline',
-            severity: 'warning',
-            title: alertTitle,
-            desc: alertDesc,
-            actionTip: alertTip,
-            acknowledged: false,
-            time: nowIso.slice(0, 16).replace('T', ' '),
-            createdAt: nowIso
-          };
-        }
-      }
-
-      // بث حدث انقطاع الجهاز للواجهة اللحظية
-      if (broadcast) {
-        broadcast({
-          event: 'DEVICE_OFFLINE',
-          data: {
-            deviceId: collar.deviceId,
-            cowId: collar.cowId,
-            lastSeen: collar.lastSeen,
-            farmId: collar.farmId
+            triggeredAlert = {
+              id: alertRes.lastInsertRowid,
+              cowId: collar.cowId,
+              tagNumber: collar.cowTag,
+              cowName: collar.cowName,
+              type: 'device_offline',
+              severity: 'warning',
+              title: alertTitle,
+              desc: alertDesc,
+              actionTip: alertTip,
+              acknowledged: false,
+              time: nowIso.slice(0, 16).replace('T', ' '),
+              createdAt: nowIso
+            };
           }
-        }, collar.farmId);
+        }
 
-        if (triggeredAlert) {
-          broadcast({
-            event: 'NEW_ALERT',
-            data: triggeredAlert
-          }, collar.farmId);
+        pendingBroadcasts.push({
+          targetFarmId,
+          devicePayload: {
+            event: 'DEVICE_OFFLINE',
+            data: {
+              deviceId: collar.deviceId,
+              cowId: collar.cowId,
+              lastSeen: collar.lastSeen,
+              farmId: targetFarmId
+            }
+          },
+          triggeredAlert
+        });
+      }
+    })();
+
+    // بث الأحداث بعد التزام المعاملة
+    if (broadcast) {
+      for (const item of pendingBroadcasts) {
+        broadcast(item.devicePayload, item.targetFarmId);
+        if (item.triggeredAlert) {
+          broadcast({ event: 'NEW_ALERT', data: item.triggeredAlert }, item.targetFarmId);
         }
       }
     }

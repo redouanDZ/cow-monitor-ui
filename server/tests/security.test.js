@@ -723,8 +723,8 @@ async function runSecurityTests() {
         'Origin': originUrl
       }
     });
-    if (res.status !== 400 && res.status !== 404) {
-      throw new Error(`Expected HTTP 400 or 404 but got ${res.status}`);
+    if (res.status !== 400) {
+      throw new Error(`Expected HTTP 400 Bad Request for invalid path parameter but got ${res.status}`);
     }
   });
 

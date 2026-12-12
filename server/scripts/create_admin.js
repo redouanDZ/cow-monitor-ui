@@ -16,15 +16,16 @@ async function main() {
   const args = process.argv.slice(2);
   const email = (args[0] || process.env.ADMIN_EMAIL || '').trim().toLowerCase();
   const password = args[1] || process.env.ADMIN_PASSWORD;
-  if (!email || !password) {
-    console.error('❌ الاستخدام: npm run create-admin -- <email> <password> [name]  (أو ADMIN_EMAIL وADMIN_PASSWORD في البيئة). لا توجد قيم افتراضية.');
+  if (!email || !email.includes('@') || !password) {
+    console.error('❌ الاستخدام: npm run create-admin -- <email> <password> [name]  (أو ADMIN_EMAIL وADMIN_PASSWORD في البيئة).');
     process.exit(1);
   }
-  const name = args[2] || 'المدير العام للمنظومة';
+  const explicitName = args[2]?.trim() || null;
+  const displayName = explicitName || 'المدير العام للمنظومة';
 
-  console.log('🚀 [CowMonitor Admin CLI] إنشاء أو ترقية حساب المدير العام...');
+  console.log('🚀 [BOVIMOOVE Admin CLI] إنشاء أو ترقية حساب المدير العام...');
   console.log(`📧 البريد: ${email}`);
-  console.log(`👤 الاسم: ${name}`);
+  console.log(`👤 الاسم: ${displayName}`);
 
   const strength = validatePasswordStrength(password);
   if (!strength.valid) {
@@ -33,34 +34,39 @@ async function main() {
   }
 
   const existingUser = db.prepare('SELECT id, email, is_system_admin FROM users WHERE email = ? COLLATE NOCASE').get(email);
+  let targetUserId;
 
   if (existingUser) {
+    targetUserId = existingUser.id;
     const newHash = await hashPassword(password);
-    db.prepare(`
-      UPDATE users 
-      SET is_system_admin = 1, is_active = 1, password_hash = ?, name = COALESCE(?, name), failed_attempts = 0, locked_until = NULL
-      WHERE id = ?
-    `).run(newHash, name, existingUser.id);
+    db.transaction(() => {
+      db.prepare(`
+        UPDATE users 
+        SET is_system_admin = 1, is_active = 1, password_hash = ?, name = COALESCE(?, name), failed_attempts = 0, locked_until = NULL
+        WHERE id = ?
+      `).run(newHash, explicitName, existingUser.id);
+      db.prepare('UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ?').run(existingUser.id);
+    })();
 
     console.log(`✅ تم تحديث وترقية المستخدم الحالي (${email}) إلى مدير عام (System Admin) بنجاح!`);
   } else {
-    const userId = `usr-admin-${crypto.randomUUID().slice(0, 8)}`;
+    targetUserId = `usr-admin-${crypto.randomUUID().slice(0, 8)}`;
     const passwordHash = await hashPassword(password);
 
     db.prepare(`
       INSERT INTO users (id, email, name, password_hash, is_system_admin, is_active)
       VALUES (?, ?, ?, ?, 1, 1)
-    `).run(userId, email, name, passwordHash);
+    `).run(targetUserId, email, displayName, passwordHash);
 
-    // ربط المدير بالمزرعة الافتراضية كمالك
-    db.prepare(`
-      INSERT INTO memberships (user_id, farm_id, role)
-      VALUES (?, 'farm-default', 'owner')
-      ON CONFLICT(user_id, farm_id) DO UPDATE SET role = 'owner'
-    `).run(userId);
-
-    console.log(`✅ تم إنشاء حساب المدير العام الجديد (${email}) وربطه بالمزرعة بنجاح!`);
+    console.log(`✅ تم إنشاء حساب المدير العام الجديد (${email}) بنجاح!`);
   }
+
+  // ضمان ربط المدير بالمزرعة الافتراضية كمالك
+  db.prepare(`
+    INSERT INTO memberships (user_id, farm_id, role)
+    VALUES (?, 'farm-default', 'owner')
+    ON CONFLICT(user_id, farm_id) DO UPDATE SET role = 'owner'
+  `).run(targetUserId);
 
   console.log('🎉 يمكنك الآن تسجيل الدخول عبر الواجهة بهذا الحساب.');
   process.exit(0);

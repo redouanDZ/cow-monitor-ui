@@ -66,7 +66,7 @@ export async function hashPassword(password) {
  * التحقق من صحة كلمة المرور بمقارنة آمنة زمنياً
  */
 export async function verifyPassword(password, storedHash) {
-  if (!storedHash || typeof storedHash !== 'string' || !storedHash.startsWith('scrypt$')) {
+  if (typeof password !== 'string' || !storedHash || typeof storedHash !== 'string' || !storedHash.startsWith('scrypt$')) {
     return false;
   }
 

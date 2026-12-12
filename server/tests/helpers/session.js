@@ -8,6 +8,7 @@
 import crypto from 'crypto';
 import db from '../../database.js';
 import { hashPassword } from '../../auth/passwords.js';
+import { clearLoginRateLimits } from '../../routes/auth.js';
 
 export async function createAuthenticatedSession(baseUrl, options = {}) {
   const email = (options.email || 'admin@cowmonitor.com').toLowerCase();
@@ -38,10 +39,12 @@ export async function createAuthenticatedSession(baseUrl, options = {}) {
     userId = existingUser.id;
     db.prepare(`
       UPDATE users 
-      SET password_hash = ?, failed_attempts = 0, locked_until = NULL, is_active = 1
+      SET password_hash = ?, is_system_admin = ?, failed_attempts = 0, locked_until = NULL, is_active = 1
       WHERE id = ?
-    `).run(passwordHash, userId);
+    `).run(passwordHash, isSystemAdmin ? 1 : 0, userId);
   }
+
+  clearLoginRateLimits();
 
   // 3. ضبط العضوية والدور المطلوب
   db.prepare(`

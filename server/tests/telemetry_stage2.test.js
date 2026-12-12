@@ -11,9 +11,11 @@
  */
 
 import assert from 'assert';
-import db from '../database.js';
+import db, { initDatabase } from '../database.js';
 import { processCowTelemetry } from '../services/telemetryProcessor.js';
 import { checkOfflineDevices, pruneStaleTelemetryRecords } from '../services/deviceMonitor.js';
+
+initDatabase();
 
 let passed = 0;
 let failed = 0;
@@ -36,7 +38,7 @@ console.log('🧪 ==============================================================
 
 // تهيئة أبقار تجريبية في قاعدة البيانات للاختبار
 db.prepare("DELETE FROM cows WHERE id IN ('cow-stage2-fever', 'cow-stage2-estrus', 'cow-stage2-timeout')").run();
-db.prepare("DELETE FROM devices WHERE id IN ('ESP32-TEST-UNASSIGNED', 'ESP32-UNBOUND-01', 'ESP32-FEVER-COLLAR', 'ESP32-ESTRUS-COLLAR', 'ESP32-TIMEOUT-DEVICE')").run();
+db.prepare("DELETE FROM devices WHERE id IN ('ESP32-TEST-UNASSIGNED', 'ESP32-UNBOUND-01', 'ESP32-FEVER-COLLAR', 'ESP32-ESTRUS-COLLAR', 'ESP32-TIMEOUT-DEVICE') OR device_id IN ('ESP32-TEST-UNASSIGNED', 'ESP32-UNBOUND-01', 'ESP32-FEVER-COLLAR', 'ESP32-ESTRUS-COLLAR', 'ESP32-TIMEOUT-DEVICE')").run();
 db.prepare("DELETE FROM alerts WHERE cow_id IN ('cow-stage2-fever', 'cow-stage2-estrus', 'cow-stage2-timeout')").run();
 
 db.prepare(`
@@ -196,7 +198,7 @@ it('6. pruneStaleTelemetryRecords يحذف سجلات القياسات الأق�
 
 // تنظيف بيانات الاختبار
 db.prepare("DELETE FROM cows WHERE id IN ('cow-stage2-fever', 'cow-stage2-estrus', 'cow-stage2-timeout')").run();
-db.prepare("DELETE FROM devices WHERE id IN ('ESP32-TEST-UNASSIGNED', 'ESP32-UNBOUND-01', 'ESP32-FEVER-COLLAR', 'ESP32-ESTRUS-COLLAR', 'ESP32-TIMEOUT-DEVICE')").run();
+db.prepare("DELETE FROM devices WHERE id IN ('ESP32-TEST-UNASSIGNED', 'ESP32-UNBOUND-01', 'ESP32-FEVER-COLLAR', 'ESP32-ESTRUS-COLLAR', 'ESP32-TIMEOUT-DEVICE') OR device_id IN ('ESP32-TEST-UNASSIGNED', 'ESP32-UNBOUND-01', 'ESP32-FEVER-COLLAR', 'ESP32-ESTRUS-COLLAR', 'ESP32-TIMEOUT-DEVICE')").run();
 db.prepare("DELETE FROM alerts WHERE cow_id IN ('cow-stage2-fever', 'cow-stage2-estrus', 'cow-stage2-timeout')").run();
 db.prepare("DELETE FROM telemetry_records WHERE device_id IN ('ESP32-TEST-UNASSIGNED', 'ESP32-RECENT-DATA')").run();
 

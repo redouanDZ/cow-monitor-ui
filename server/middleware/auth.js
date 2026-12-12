@@ -195,7 +195,7 @@ export function requireFarmMember(req, res, next) {
 /**
  * التحقق من امتلاك المستخدم للصلاحية المطلوبة بحسب مصفوفة الصلاحيات (RBAC)
  */
-export function requirePermission(permissionName) {
+export function requirePermission(permissionName, customMessage = null) {
   return (req, res, next) => {
     if (!req.user || !req.userRole) {
       return res.status(401).json({ success: false, error: 'AUTH_REQUIRED' });
@@ -216,7 +216,7 @@ export function requirePermission(permissionName) {
 
       return res.status(403).json({
         success: false,
-        error: `ACCESS_DENIED: دورك الحالي (${req.userRole}) لا يمنحك صلاحية تنفيذ العملية (${permissionName})`
+        error: customMessage || `ACCESS_DENIED: دورك الحالي (${req.userRole}) لا يمنحك صلاحية تنفيذ العملية (${permissionName})`
       });
     }
 

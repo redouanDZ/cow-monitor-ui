@@ -396,7 +396,7 @@ async function runStage6Tests() {
     const expiredToken = crypto.randomBytes(32).toString('hex');
     const expiredHash = crypto.createHash('sha256').update(expiredToken).digest('hex');
     db.prepare(`
-      INSERT INTO invitations (id, farm_id, email, role, token_hash, invited_by, expires_at, created_at)
+      INSERT OR REPLACE INTO invitations (id, farm_id, email, role, token_hash, invited_by, expires_at, created_at)
       VALUES ('inv-expired', 'farm-s6-alpha', 'expired@s6.com', 'farmer', ?, 'user-s6-owner', datetime('now', '-2 hours'), datetime('now', '-74 hours'))
     `).run(expiredHash);
 

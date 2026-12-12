@@ -612,6 +612,7 @@ export default function App() {
 
           {currentTab === 'devices' && (
             <DevicesView 
+              key={activeFarmId || 'default'}
               devices={devices}
               onAddCowClick={() => setIsAddCowOpen(true)}
               onRefresh={() => loadBackendData(false)}

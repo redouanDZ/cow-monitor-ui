@@ -7,6 +7,7 @@ import { PERMISSIONS } from '../auth/permissions.js';
 const router = express.Router();
 
 const VALID_VERDICTS = new Set(['confirmed', 'false_positive', 'uncertain']);
+const VALID_SEVERITIES = new Set(['critical', 'warning', 'info']);
 
 export function createAlertsRouter(broadcast) {
   // GET /api/alerts - List alerts with filters: status ('unreviewed' | 'reviewed'), type, from, to
@@ -14,14 +15,18 @@ export function createAlertsRouter(broadcast) {
     try {
       const farmId = req.farmId || 'farm-default';
       const userRole = (req.userRole || '').toLowerCase();
-      const isFarmer = userRole === 'farmer';
+      const canSeeShadow = Boolean(req.user?.is_system_admin) || userRole === 'vet' || userRole === 'owner';
       const { status, type, from, to, shadow, rule_version } = req.query;
+
+      if ([status, type, from, to, shadow, rule_version].some(v => v !== undefined && typeof v !== 'string')) {
+        return res.status(400).json({ success: false, error: 'معاملات تصفية التنبيهات غير صالحة' });
+      }
 
       let whereClause = 'WHERE a.farm_id = ?';
       const params = [farmId];
 
-      // Farmers must never see shadow mode alerts (silent testing for vets only)
-      if (isFarmer) {
+      // Farmers (and any unknown roles) must never see shadow mode alerts
+      if (!canSeeShadow) {
         whereClause += ' AND (a.is_shadow = 0 OR a.is_shadow IS NULL)';
       } else if (shadow === 'true') {
         whereClause += ' AND a.is_shadow = 1';
@@ -39,11 +44,15 @@ export function createAlertsRouter(broadcast) {
         params.push(type);
       }
       if (from) {
-        whereClause += ' AND a.created_at >= ?';
+        whereClause += ' AND datetime(a.created_at) >= datetime(?)';
         params.push(from);
       }
       if (to) {
-        whereClause += ' AND a.created_at <= ?';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+          whereClause += " AND datetime(a.created_at) < datetime(?, '+1 day')";
+        } else {
+          whereClause += ' AND datetime(a.created_at) <= datetime(?)';
+        }
         params.push(to);
       }
 
@@ -141,20 +150,15 @@ export function createAlertsRouter(broadcast) {
     }
   });
 
-  // POST /api/alerts/:id/review - Review and verify alert (Vet / Admin only)
-  router.post('/:id/review', validateIdParam('id'), (req, res) => {
+  // POST /api/alerts/:id/review - Review and verify alert (Vet / Owner only)
+  router.post(
+    '/:id/review',
+    requirePermission(PERMISSIONS.REVIEW_ALERTS_AND_EVENTS, 'فقط الطبيب البيطري مخول باعتماد وتوثيق مراجعات التنبيهات وتشخيص الحالات'),
+    validateIdParam('id'),
+    (req, res) => {
     try {
       const farmId = req.farmId || 'farm-default';
       const userRole = (req.userRole || '').toLowerCase();
-      const isSystemAdmin = Boolean(req.user?.is_system_admin);
-
-      // Only vet, owner, or system admin can write reviews - farmers are strictly rejected
-      if (!isSystemAdmin && userRole !== 'vet' && userRole !== 'owner') {
-        return res.status(403).json({
-          success: false,
-          error: 'فقط الطبيب البيطري مخول باعتماد وتوثيق مراجعات التنبيهات وتشخيص الحالات'
-        });
-      }
 
       const alert = db.prepare('SELECT * FROM alerts WHERE id = ? AND farm_id = ?').get(req.params.id, farmId);
       if (!alert) {
@@ -170,11 +174,20 @@ export function createAlertsRouter(broadcast) {
         });
       }
 
-      if (!diagnosis || typeof diagnosis !== 'string' || !diagnosis.trim()) {
+      if (!diagnosis || typeof diagnosis !== 'string' || !diagnosis.trim() || diagnosis.trim().length > 100) {
         return res.status(400).json({
           success: false,
-          error: 'يجب تحديد التشخيص السريري (مثل: mastitis, fever_other, estrus, lameness, calving, digestive, other)'
+          error: 'يجب تحديد التشخيص السريري الصالح (1-100 حرفاً)'
         });
+      }
+
+      if (notes !== undefined && notes !== null && (typeof notes !== 'string' || notes.trim().length > 1000)) {
+        return res.status(400).json({ success: false, error: 'الملاحظات يجب ألا تتجاوز 1000 حرف' });
+      }
+
+      const cleanSeverity = severity_confirmed ? String(severity_confirmed).trim().toLowerCase() : null;
+      if (cleanSeverity && !VALID_SEVERITIES.has(cleanSeverity)) {
+        return res.status(400).json({ success: false, error: 'مستوى الخطورة المؤكد غير صالح (critical, warning, info)' });
       }
 
       // Reviewer name is strictly drawn from authenticated user context, never from body
@@ -183,27 +196,30 @@ export function createAlertsRouter(broadcast) {
       // Compute response_minutes from alert creation (parsing SQLite UTC timestamps accurately)
       const alertTime = parseUtcTimestampMs(alert.created_at);
       const responseMinutes = isNaN(alertTime) ? 0 : Math.max(0, Math.round((Date.now() - alertTime) / (60 * 1000)));
+      const cleanNotes = notes ? notes.trim() : null;
 
-      // Insert new review into history (maintains complete historical trail, latest row is active)
-      const reviewInsert = db.prepare(`
-        INSERT INTO alert_reviews (
-          alert_id, reviewer, verdict, diagnosis, notes, severity_confirmed, response_minutes, farm_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        alert.id,
-        reviewer,
-        verdict,
-        diagnosis.trim(),
-        notes ? String(notes).trim() : null,
-        severity_confirmed ? String(severity_confirmed).trim() : null,
-        responseMinutes,
-        farmId
-      );
+      // Insert review & mark acknowledged atomically
+      const reviewInsert = db.transaction(() => {
+        const resInsert = db.prepare(`
+          INSERT INTO alert_reviews (
+            alert_id, reviewer, verdict, diagnosis, notes, severity_confirmed, response_minutes, farm_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          alert.id,
+          reviewer,
+          verdict,
+          diagnosis.trim(),
+          cleanNotes,
+          cleanSeverity,
+          responseMinutes,
+          farmId
+        );
 
-      // Mark alert acknowledged if confirmed or false_positive (keep open if uncertain)
-      if (verdict === 'confirmed' || verdict === 'false_positive') {
-        db.prepare('UPDATE alerts SET acknowledged = 1 WHERE id = ?').run(alert.id);
-      }
+        if (verdict === 'confirmed' || verdict === 'false_positive') {
+          db.prepare('UPDATE alerts SET acknowledged = 1 WHERE id = ? AND farm_id = ?').run(alert.id, farmId);
+        }
+        return resInsert;
+      })();
 
       const reviewData = {
         id: reviewInsert.lastInsertRowid,
@@ -211,8 +227,8 @@ export function createAlertsRouter(broadcast) {
         reviewer,
         verdict,
         diagnosis: diagnosis.trim(),
-        notes: notes ? String(notes).trim() : null,
-        severityConfirmed: severity_confirmed || null,
+        notes: cleanNotes,
+        severityConfirmed: cleanSeverity,
         responseMinutes,
         reviewedAt: new Date().toISOString()
       };

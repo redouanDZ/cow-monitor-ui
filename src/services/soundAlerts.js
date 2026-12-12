@@ -75,7 +75,7 @@ class SoundAlerts {
     try {
       this.init();
       if (!this.ctx) return;
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
 
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -113,7 +113,7 @@ class SoundAlerts {
     try {
       this.init();
       if (!this.ctx) return;
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
 
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();

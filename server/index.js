@@ -428,9 +428,9 @@ app.use((err, _req, res, _next) => {
 // 7. Periodic background maintenance (cleanup expired sessions & invites)
 setInterval(() => {
   try {
-    db.prepare("DELETE FROM sessions WHERE revoked_at IS NOT NULL OR expires_at < datetime('now', '-7 days')").run();
-    db.prepare("DELETE FROM invitations WHERE accepted_at IS NULL AND expires_at < datetime('now', '-14 days')").run();
-    db.prepare("DELETE FROM password_resets WHERE used_at IS NOT NULL OR expires_at < datetime('now', '-7 days')").run();
+    db.prepare("DELETE FROM sessions WHERE revoked_at IS NOT NULL OR datetime(expires_at) < datetime('now', '-7 days')").run();
+    db.prepare("DELETE FROM invitations WHERE accepted_at IS NULL AND datetime(expires_at) < datetime('now', '-14 days')").run();
+    db.prepare("DELETE FROM password_resets WHERE used_at IS NOT NULL OR datetime(expires_at) < datetime('now', '-7 days')").run();
   } catch (err) {
     console.error('Session maintenance cleanup error:', err.message);
   }

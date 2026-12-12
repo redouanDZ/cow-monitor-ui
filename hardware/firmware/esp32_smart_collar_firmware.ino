@@ -23,6 +23,7 @@
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <mbedtls/md.h> // For HMAC-SHA256 signature calculation
+#include <driver/gpio.h> // For holding MOSFET gate HIGH during deep sleep
 #include "tinyml_behavior_classifier.h" // On-Device Edge AI Ethogram Model
 
 // ==========================================
@@ -141,11 +142,11 @@ int readBatteryLevel() {
 // ==========================================
 // 5. MPU6050 ACCELEROMETER & MOVEMENT ENGINE
 // ==========================================
-void initMPU6050() {
+bool initMPU6050() {
   Wire.beginTransmission(MPU6050_ADDR);
   Wire.write(0x6B); // PWR_MGMT_1 register
   Wire.write(0);    // Wake up MPU6050
-  Wire.endTransmission(true);
+  return Wire.endTransmission(true) == 0;
 }
 
 int sampleMovementActivity() {
@@ -250,6 +251,19 @@ bool sendTelemetryPayload(float temp, int activity, int battery) {
     attempts++;
   }
 
+  // Fallback to full scan if cached AP channel/BSSID changed
+  if (WiFi.status() != WL_CONNECTED && rtcHasFastWifiCache) {
+    Serial.println("⚠️ [WiFi] Fast cache missed, retrying full Wi-Fi scan...");
+    rtcHasFastWifiCache = false;
+    WiFi.disconnect(true);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    attempts = 0;
+    while (WiFi.status() != WL_CONNECTED && attempts < 35) {
+      delay(100);
+      attempts++;
+    }
+  }
+
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("❌ [WiFi] Connection timed out!");
     rtcHasFastWifiCache = false;
@@ -258,10 +272,13 @@ bool sendTelemetryPayload(float temp, int activity, int battery) {
 
   // Cache connection parameters for instant reconnection in subsequent wakeups
   if (!rtcHasFastWifiCache) {
-    rtcWifiChannel = WiFi.channel();
-    memcpy(rtcBssid, WiFi.BSSID(), 6);
-    rtcHasFastWifiCache = true;
-    Serial.printf("⚡ [WiFi] BSSID & Channel cached! Connected in %lums\n", millis() - startConnect);
+    uint8_t* bssidPtr = WiFi.BSSID();
+    if (bssidPtr != nullptr) {
+      rtcWifiChannel = WiFi.channel();
+      memcpy(rtcBssid, bssidPtr, 6);
+      rtcHasFastWifiCache = true;
+      Serial.printf("⚡ [WiFi] BSSID & Channel cached! Connected in %lums\n", millis() - startConnect);
+    }
   }
 
   // Read live Wi-Fi RSSI after association and sync UTC time via SNTP
@@ -315,7 +332,8 @@ void setup() {
   Serial.printf("🐄 CowMonitor Smart Collar Boot #%d\n", bootCounter);
   Serial.printf("🐄 ==========================================\n");
 
-  // Power on sensor rails via P-MOSFET (Active LOW)
+  // Release deep-sleep hold and power on sensor rails via P-MOSFET (Active LOW)
+  gpio_hold_dis((gpio_num_t)SENSOR_POWER_PIN);
   pinMode(SENSOR_POWER_PIN, OUTPUT);
   digitalWrite(SENSOR_POWER_PIN, LOW);
   delay(20); // Sensor power stabilization delay
@@ -336,9 +354,10 @@ void setup() {
   // 2. Transmit Data to CowMonitor Gateway / Backend
   bool sent = sendTelemetryPayload(bodyTemp, activity, batteryPct);
 
-  // 3. Power Down Sensor Rail to eliminate parasitic current
+  // 3. Power Down Sensor Rail and hold gate HIGH across deep sleep
   digitalWrite(SENSOR_POWER_PIN, HIGH);
-  pinMode(SENSOR_POWER_PIN, INPUT); // High-Z state to prevent leakage
+  gpio_hold_en((gpio_num_t)SENSOR_POWER_PIN);
+  gpio_deep_sleep_hold_en();
 
   // 4. Configure & Enter Ultra-Low Power Deep Sleep
   esp_sleep_enable_timer_wakeup(TIME_TO_SLEEP_SEC * uS_TO_S_FACTOR);

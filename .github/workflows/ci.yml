@@ -14,10 +14,10 @@ jobs:
     env:
       NODE_ENV: test
       PORT: 5000
-      SESSION_SECRET: test-session-secret-at-least-32-chars-long-for-testing
-      FARM_SECRET_KEY: 9f8e7d6c5b4a3928170f1e2d3c4b5a69788796a5b4c3d2e1f001122334455667
-      LORA_GATEWAY_SECRET: 9f8e7d6c5b4a3928170f1e2d3c4b5a69788796a5b4c3d2e1f001122334455667
-      IOT_API_KEY: 9f8e7d6c5b4a3928170f1e2d3c4b5a69788796a5b4c3d2e1f001122334455667
+      SESSION_SECRET: ci-only-session-secret-at-least-32-chars-long-for-testing
+      FARM_SECRET_KEY: 1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809
+      LORA_GATEWAY_SECRET: 2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a
+      IOT_API_KEY: 3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b
 
     steps:
       - name: Checkout Code Repository

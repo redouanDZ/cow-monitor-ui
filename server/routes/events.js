@@ -20,6 +20,9 @@ export function createEventsRouter(broadcast) {
     try {
       const farmId = req.farmId || 'farm-default';
       const { cowId } = req.query;
+      if (cowId !== undefined && typeof cowId !== 'string') {
+        return res.status(400).json({ success: false, error: 'معرّف البقرة غير صالح' });
+      }
 
       let where = 'WHERE m.farm_id = ?';
       const params = [farmId];
@@ -106,6 +109,11 @@ export function createEventsRouter(broadcast) {
       const detectedBySystem = matchingAlert ? 1 : 0;
       const recordedBy = req.user?.name || req.user?.email || 'مستخدم معتمد';
 
+      if (notes !== undefined && notes !== null && (typeof notes !== 'string' || notes.trim().length > 1000)) {
+        return res.status(400).json({ success: false, error: 'الملاحظات يجب أن تكون نصية ولا تتجاوز 1000 حرف' });
+      }
+      const cleanNotes = notes ? notes.trim() : null;
+
       const insertRes = db.prepare(`
         INSERT INTO manual_events (
           cow_id, event_type, occurred_at, detected_by_system, notes, recorded_by, farm_id
@@ -115,7 +123,7 @@ export function createEventsRouter(broadcast) {
         eventType,
         occurredIso,
         detectedBySystem,
-        notes ? String(notes).trim() : null,
+        cleanNotes,
         recordedBy,
         farmId
       );
@@ -129,7 +137,7 @@ export function createEventsRouter(broadcast) {
         occurredAt: occurredIso,
         detectedBySystem: Boolean(detectedBySystem),
         matchingAlertId: matchingAlert?.id || null,
-        notes: notes ? String(notes).trim() : null,
+        notes: cleanNotes,
         recordedBy
       };
 

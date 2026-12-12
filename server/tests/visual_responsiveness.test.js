@@ -1,8 +1,12 @@
+process.env.NODE_ENV = process.env.NODE_ENV || 'test';
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret-at-least-32-chars-long';
+process.env.FARM_SECRET_KEY = process.env.FARM_SECRET_KEY || '9f8e7d6c5b4a3928170f1e2d3c4b5a69788796a5b4c3d2e1f001122334455667';
+
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
-import { server } from '../index.js';
+const { server } = await import('../index.js');
 import db from '../database.js';
 import { hashPassword } from '../auth/passwords.js';
 
@@ -110,11 +114,13 @@ async function runVisualResponsivenessAudit() {
 
   let browser;
   try {
+    const winChromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
     browser = await chromium.launch({
       headless: true,
-      executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+      ...(fs.existsSync(winChromePath) ? { executablePath: winChromePath } : {})
     });
 
+    const pageErrors = [];
     for (const vp of VIEWPORTS) {
       console.log(`\n📱 --- Testing Viewport: ${vp.name} (${vp.width}x${vp.height}px) ---`);
       const context = await browser.newContext({
@@ -123,7 +129,10 @@ async function runVisualResponsivenessAudit() {
       });
       const page = await context.newPage();
       page.on('console', msg => console.log(`[Browser Console ${vp.name}]:`, msg.text()));
-      page.on('pageerror', err => console.error(`[Browser Error ${vp.name}]:`, err));
+      page.on('pageerror', err => {
+        console.error(`[Browser Error ${vp.name}]:`, err);
+        pageErrors.push(`${vp.name}: ${err.message}`);
+      });
 
       // 1. Login View
       await page.goto(BASE_URL, { waitUntil: 'networkidle' });
@@ -239,6 +248,8 @@ async function runVisualResponsivenessAudit() {
       // Test Esc key closing
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
+      const modalCountAfterEsc = await page.locator('[role="dialog"]').count();
+      assert(modalCountAfterEsc === 0, `CowDetailModal should close on Escape on ${vp.name}`);
       console.log(`  ✅ [${vp.name}] CowDetailModal: Fullscreen/responsive & Esc close verified`);
 
       // 10. Dark Mode Spot-Check on Desktop & Standard Mobile
@@ -254,6 +265,7 @@ async function runVisualResponsivenessAudit() {
       await context.close();
     }
 
+    assert(pageErrors.length === 0, `Uncaught browser page errors: ${pageErrors.join(' | ')}`);
     console.log('\n=================================================================');
     console.log('🎉 [Success] All 6 viewports and 8 views audited with 0 overflow!');
     console.log(`📸 Screenshots saved to: ${SCREENSHOTS_DIR}`);

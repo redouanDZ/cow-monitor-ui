@@ -1,5 +1,5 @@
 import express from 'express';
-import db from '../database.js';
+import db, { logAudit } from '../database.js';
 import {
   runComprehensiveAIDiagnostic,
   analyzeEstrus,
@@ -196,7 +196,7 @@ export function createAIRouter(_broadcast) {
   });
 
   // 3. GET /api/ai/model-metrics - Veterinary ML Model Verified Accuracy Specifications
-  router.get('/model-metrics', (req, res) => {
+  router.get('/model-metrics', requirePermission(PERMISSIONS.VIEW_ALERT_QUALITY), (req, res) => {
     try {
       const farmId = req.farmId || 'farm-default';
       const accuracyMetrics = computeFarmAccuracyMetrics({ farmId });
@@ -289,21 +289,37 @@ export function createAIRouter(_broadcast) {
         return res.status(404).json({ success: false, error: 'البقرة غير موجودة في هذه المزرعة' });
       }
 
-      const inRange = (v, lo, hi) => v === undefined || v === null || (Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi);
-      if (!inRange(meanTemp, 34, 44) || !inRange(meanActivity, 0, 1000) || !inRange(meanRumination, 0, 1440)) {
+      const parseOptFinite = (v) => {
+        if (v === undefined || v === null) return { ok: true, val: null };
+        if (typeof v === 'boolean' || Array.isArray(v) || typeof v === 'object') return { ok: false, val: null };
+        if (typeof v === 'string' && v.trim() === '') return { ok: false, val: null };
+        const n = Number(v);
+        return Number.isFinite(n) ? { ok: true, val: n } : { ok: false, val: null };
+      };
+      const tP = parseOptFinite(meanTemp);
+      const aP = parseOptFinite(meanActivity);
+      const rP = parseOptFinite(meanRumination);
+      const inRange = (p, lo, hi) => p.ok && (p.val === null || (p.val >= lo && p.val <= hi));
+      if (!inRange(tP, 34, 44) || !inRange(aP, 0, 1000) || !inRange(rP, 0, 1440)) {
         return res.status(400).json({ success: false, error: 'قيم خط الأساس خارج النطاق المسموح' });
       }
 
       db.prepare(`
         INSERT INTO cow_baselines (cow_id, farm_id, mean_temp, mean_activity, mean_rumination, updated_at)
-        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        VALUES (?, ?, COALESCE(?, 38.5), COALESCE(?, 100), COALESCE(?, 480), CURRENT_TIMESTAMP)
         ON CONFLICT(cow_id) DO UPDATE SET
           farm_id = excluded.farm_id,
-          mean_temp = COALESCE(excluded.mean_temp, cow_baselines.mean_temp),
-          mean_activity = COALESCE(excluded.mean_activity, cow_baselines.mean_activity),
-          mean_rumination = COALESCE(excluded.mean_rumination, cow_baselines.mean_rumination),
+          mean_temp = COALESCE(?, cow_baselines.mean_temp),
+          mean_activity = COALESCE(?, cow_baselines.mean_activity),
+          mean_rumination = COALESCE(?, cow_baselines.mean_rumination),
           updated_at = CURRENT_TIMESTAMP
-      `).run(cowId, farmId, meanTemp, meanActivity, meanRumination);
+      `).run(cowId, farmId, tP.val, aP.val, rP.val, tP.val, aP.val, rP.val);
+
+      logAudit(req.user?.id, farmId, 'CALIBRATE_BASELINE', 'cow_baseline', cowId, {
+        meanTemp: tP.val,
+        meanActivity: aP.val,
+        meanRumination: rP.val
+      }, req.ip);
 
       return res.json({ success: true, message: `Baseline for cow ${cowId} calibrated successfully` });
     } catch (err) {

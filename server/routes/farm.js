@@ -1,6 +1,6 @@
 import express from 'express';
 import db, { getOrCreateFarmSettings, logAudit } from '../database.js';
-import { validateFarmSettings, handleRouteError } from '../middleware/validation.js';
+import { validateFarmSettings, validateIdParam, handleRouteError } from '../middleware/validation.js';
 import { requirePermission } from '../middleware/auth.js';
 import { PERMISSIONS } from '../auth/permissions.js';
 
@@ -116,10 +116,21 @@ export function createFarmRouter(broadcast, onSessionEvent = null) {
         }
       })();
 
-      logAudit(req.user?.id, farmId, 'UPDATE_FARM_SETTINGS', 'farm_settings', farmId, req.body, req.ip);
+      const sanitizedPayload = {
+        ...(farmName !== undefined ? { farmName } : {}),
+        ...(location !== undefined ? { location } : {}),
+        ...(feverThreshold !== undefined ? { feverThreshold } : {}),
+        ...(ruminationMinThreshold !== undefined ? { ruminationMinThreshold } : {}),
+        ...(activityMinThreshold !== undefined ? { activityMinThreshold } : {}),
+        ...(estrusActivityMultiplier !== undefined ? { estrusActivityMultiplier } : {}),
+        ...(thiIndex !== undefined ? { thiIndex } : {}),
+        ...(thiStatus !== undefined ? { thiStatus } : {})
+      };
+
+      logAudit(req.user?.id, farmId, 'UPDATE_FARM_SETTINGS', 'farm_settings', farmId, sanitizedPayload, req.ip);
 
       if (broadcast) {
-        broadcast({ event: 'SETTINGS_UPDATED', data: req.body, farmId }, farmId);
+        broadcast({ event: 'SETTINGS_UPDATED', data: sanitizedPayload, farmId }, farmId);
       }
 
       return res.json({ success: true, message: 'تم تحديث إعدادات المزرعة بنجاح' });
@@ -155,7 +166,7 @@ export function createFarmRouter(broadcast, onSessionEvent = null) {
   });
 
   // PUT /api/farm/members/:userId - Update member role (Owner/Admin only)
-  router.put('/members/:userId', requirePermission(PERMISSIONS.MANAGE_USERS_AND_INVITES), (req, res) => {
+  router.put('/members/:userId', requirePermission(PERMISSIONS.MANAGE_USERS_AND_INVITES), validateIdParam('userId'), (req, res) => {
     try {
       const farmId = req.farmId || 'farm-default';
       getOrCreateFarmSettings(farmId);
@@ -193,7 +204,7 @@ export function createFarmRouter(broadcast, onSessionEvent = null) {
   });
 
   // DELETE /api/farm/members/:userId - Remove member from farm (Owner/Admin only)
-  router.delete('/members/:userId', requirePermission(PERMISSIONS.MANAGE_USERS_AND_INVITES), (req, res) => {
+  router.delete('/members/:userId', requirePermission(PERMISSIONS.MANAGE_USERS_AND_INVITES), validateIdParam('userId'), (req, res) => {
     try {
       const farmId = req.farmId || 'farm-default';
       getOrCreateFarmSettings(farmId);

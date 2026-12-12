@@ -70,18 +70,22 @@ export function validateCreateCow(req, res, next) {
     });
   }
 
-  if (breed && typeof breed === 'string' && breed.trim().length > 60) {
-    return res.status(400).json({
-      success: false,
-      error: 'VALIDATION_ERROR: سلالة البقرة طويلة جداً (أقصى حد 60 حرفاً)'
-    });
+  if (breed !== undefined && breed !== null) {
+    if (typeof breed !== 'string' || breed.trim().length > 60) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR: سلالة البقرة غير صالحة أو طويلة جداً (أقصى حد 60 حرفاً)'
+      });
+    }
   }
 
-  if (group && typeof group === 'string' && group.trim().length > 60) {
-    return res.status(400).json({
-      success: false,
-      error: 'VALIDATION_ERROR: اسم الحظيرة أو المجموعة طويل جداً (أقصى حد 60 حرفاً)'
-    });
+  if (group !== undefined && group !== null) {
+    if (typeof group !== 'string' || group.trim().length > 60) {
+      return res.status(400).json({
+        success: false,
+        error: 'VALIDATION_ERROR: اسم الحظيرة غير صالح أو طويل جداً (أقصى حد 60 حرفاً)'
+      });
+    }
   }
 
   // Sanitize
@@ -135,8 +139,14 @@ export function validateFarmSettings(req, res, next) {
     thiIndex
   } = req.body || {};
 
+  const strictNum = (v) => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+    if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) return Number(v.trim());
+    return NaN;
+  };
+
   if (feverThreshold !== undefined) {
-    const fever = parseFloat(feverThreshold);
+    const fever = strictNum(feverThreshold);
     if (isNaN(fever) || fever < 38.0 || fever > 42.0) {
       return res.status(400).json({
         success: false,
@@ -147,8 +157,8 @@ export function validateFarmSettings(req, res, next) {
   }
 
   if (ruminationMinThreshold !== undefined) {
-    const rum = parseInt(ruminationMinThreshold, 10);
-    if (isNaN(rum) || rum < 100 || rum > 600) {
+    const rum = strictNum(ruminationMinThreshold);
+    if (!Number.isInteger(rum) || rum < 100 || rum > 600) {
       return res.status(400).json({
         success: false,
         error: 'VALIDATION_ERROR: الحد الأدنى للاجترار يجب أن يكون بين 100 و 600 دقيقة/يوم'
@@ -158,8 +168,8 @@ export function validateFarmSettings(req, res, next) {
   }
 
   if (activityMinThreshold !== undefined) {
-    const actMin = parseInt(activityMinThreshold, 10);
-    if (isNaN(actMin) || actMin < 20 || actMin > 250) {
+    const actMin = strictNum(activityMinThreshold);
+    if (!Number.isInteger(actMin) || actMin < 20 || actMin > 250) {
       return res.status(400).json({
         success: false,
         error: 'VALIDATION_ERROR: الحد الأدنى لمؤشر الحركة يجب أن يكون بين 20 و 250'
@@ -169,7 +179,7 @@ export function validateFarmSettings(req, res, next) {
   }
 
   if (estrusActivityMultiplier !== undefined) {
-    const mult = parseFloat(estrusActivityMultiplier);
+    const mult = strictNum(estrusActivityMultiplier);
     if (isNaN(mult) || mult < 1.1 || mult > 5.0) {
       return res.status(400).json({
         success: false,
@@ -180,7 +190,7 @@ export function validateFarmSettings(req, res, next) {
   }
 
   if (thiIndex !== undefined) {
-    const thi = parseFloat(thiIndex);
+    const thi = strictNum(thiIndex);
     if (isNaN(thi) || thi < 50.0 || thi > 100.0) {
       return res.status(400).json({
         success: false,
@@ -191,7 +201,7 @@ export function validateFarmSettings(req, res, next) {
   }
 
   if (farmName !== undefined) {
-    if (typeof farmName !== 'string' || farmName.trim().length === 0 || farmName.length > 100) {
+    if (typeof farmName !== 'string' || farmName.trim().length === 0 || farmName.trim().length > 100) {
       return res.status(400).json({
         success: false,
         error: 'VALIDATION_ERROR: اسم المزرعة يجب أن يكون بين 1 و 100 حرف'
@@ -201,20 +211,20 @@ export function validateFarmSettings(req, res, next) {
   }
 
   if (location !== undefined) {
-    if (typeof location !== 'string' || location.length > 150) {
+    if (typeof location !== 'string' || location.trim().length === 0 || location.trim().length > 150) {
       return res.status(400).json({
         success: false,
-        error: 'VALIDATION_ERROR: موقع المزرعة لا يتجاوز 150 حرفاً'
+        error: 'VALIDATION_ERROR: موقع المزرعة يجب أن يكون بين 1 و 150 حرفاً'
       });
     }
     req.body.location = location.trim();
   }
 
   if (req.body?.thiStatus !== undefined) {
-    if (typeof req.body.thiStatus !== 'string' || req.body.thiStatus.trim().length > 120) {
+    if (typeof req.body.thiStatus !== 'string' || req.body.thiStatus.trim().length === 0 || req.body.thiStatus.trim().length > 120) {
       return res.status(400).json({
         success: false,
-        error: 'VALIDATION_ERROR: وصف حالة الإجهاد الحراري (thiStatus) لا يتجاوز 120 حرفاً'
+        error: 'VALIDATION_ERROR: وصف حالة الإجهاد الحراري (thiStatus) يجب أن يكون بين 1 و 120 حرفاً'
       });
     }
     req.body.thiStatus = req.body.thiStatus.trim();

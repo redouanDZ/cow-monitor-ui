@@ -40,23 +40,20 @@
 
 | الصلاحية | الرمز البرمجي | المالك (`owner`) | الطبيب البيطري (`vet`) | الفلاح (`farmer`) |
 | :--- | :--- | :---: | :---: | :---: |
-| استعراض القطيع والأبقار | `VIEW_HERD` | ✅ | ✅ | ✅ |
-| استعراض تفاصيل البقرة والقياسات | `VIEW_COW_DETAILS` | ✅ | ✅ | ✅ |
-| استعراض التنبيهات | `VIEW_ALERTS` | ✅ | ✅ | ✅ |
-| استعراض الأجهزة والأطواق | `VIEW_DEVICES` | ✅ | ✅ | ✅ |
-| استعراض تقارير جودة ودقة التنبيهات | `VIEW_QUALITY_METRICS` | ✅ | ✅ | ❌ |
+| استعراض القطيع واللوحات الأساسية | `VIEW_HERD_AND_DASHBOARD` | ✅ | ✅ | ✅ |
+| تأكيد الاطلاع على التنبيهات | `ACKNOWLEDGE_ALERTS` | ✅ | ✅ | ✅ |
+| استعراض تقارير جودة ودقة التنبيهات | `VIEW_ALERT_QUALITY` | ✅ | ✅ | ❌ |
 | إضافة بقرة جديدة للقطيع | `ADD_COW` | ✅ | ✅ | ✅ *(مسموح ميدانياً)* |
-| تعديل بيانات بقرة | `EDIT_COW` | ✅ | ❌ | ❌ |
-| حذف بقرة من القطيع | `DELETE_COW` | ✅ | ❌ | ❌ |
-| معايرة خط الأساس البيومتري | `CALIBRATE_BASELINE` | ✅ | ✅ | ❌ |
-| ربط وفك أطواق IoT بالأبقار | `PAIR_COLLAR` / `MANAGE_DEVICES` | ✅ | ❌ | ❌ |
+| تعديل أو حذف بقرة | `EDIT_COW` | ✅ | ❌ | ❌ |
+| معايرة خط الأساس البيومتري | `EDIT_COW_BASELINES` | ✅ | ✅ | ❌ |
+| ربط الأطواق وإدارة الأجهزة | `PAIR_COLLAR` / `MANAGE_DEVICES` | ✅ | ❌ | ❌ |
 | إضافة ملاحظات وعلاجات بيطرية | `WRITE_MEDICAL_NOTES` | ✅ | ✅ | ✅ *(ميدانياً)* |
-| مراجعة وتأكيد/رفض التنبيهات | `REVIEW_ALERTS` | ✅ | ✅ | ❌ |
-| تسجيل الأحداث المرجعية الفائتة | `RECORD_MANUAL_EVENTS` | ✅ | ✅ | ❌ |
-| تسجيل نتائج التلقيح والحمل | `RECORD_INSEMINATION` | ✅ | ✅ | ❌ |
+| مراجعة التنبيهات والأحداث السريرية والتلقيح | `REVIEW_ALERTS_AND_EVENTS` | ✅ | ✅ | ❌ |
 | تعديل إعدادات وعتبات المزرعة | `EDIT_FARM_SETTINGS` | ✅ | ❌ | ❌ |
 | إدارة الأعضاء وإرسال الدعوات | `MANAGE_USERS_AND_INVITES`| ✅ | ❌ | ❌ |
 | تصدير حزم البيانات الخام (Datasets)| `EXPORT_DATA` | ✅ | ✅ | ❌ |
+| استعراض سجلات التدقيق الأمني | `VIEW_AUDIT_LOGS` | ✅ | ❌ | ❌ |
+| إدارة المزارع ومفاتيح الأطواق المركزية | `MANAGE_FARMS_AND_COLLAR_KEYS` | *(مدير النظام)* | ❌ | ❌ |
 
 > [!NOTE]
 > **مدير المنظومة (`is_system_admin = 1`)**: يتجاوز قيود المزرعة ويمتلك صلاحيات شاملة لكافة المزارع لأغراض الدعم الفني والصيانة.
@@ -89,9 +86,10 @@
 | :--- | :--- | :--- |
 | `SESSION_SECRET` | مفتاح تشفير كوكيز الجلسات والتوقيع الرقمي | قيمة سرية قوية عشوائية $\ge 32$ حرفاً |
 | `COOKIE_SECURE` | تفعيل علامة `Secure` للكوكيز (تتطلب HTTPS) | `true` في الإنتاج، `false` في التطوير المحلي |
-| `COOKIE_SAME_SITE` | سياسة ملفات تعريف الارتباط لمنع CSRF | `Strict` أو `Lax` |
-| `ALLOWED_ORIGINS` | قائمة النطاقات المسموح لها بإرسال طلبات وOrigin | `https://cowmonitor.local,https://app.cowmonitor.com` |
-| `FARM_SECRET_KEY` | المفتاح المشترك الرئيسي لتوقيع حزم HMAC-SHA256 للأطواق | مفتاح سداسي عشري 64 خانة |
+| `COOKIE_SAME_SITE` | سياسة ملفات تعريف الارتباط لمنع CSRF | `Lax` (افتراضي) أو `Strict` أو `None` |
+| `ALLOWED_ORIGINS` | قائمة النطاقات المسموح لها بإرسال طلبات وOrigin | `https://your-bovimoove-domain.example` |
+| `FARM_SECRET_KEY` | مفتاح تهيئة إلزامي عند تشغيل الخادم (طول $\ge 32$) | مفتاح سداسي عشري 64 خانة |
+| `LORA_GATEWAY_SECRET` | المفتاح المشترك لبوابات LoRa على `/api/telemetry/lora-ingest` (بينما أطواق Wi-Fi تستخدم `devices.secret_key` الفردي) | مفتاح سداسي عشري 64 خانة |
 
 ---
 
@@ -119,14 +117,19 @@ npm run create-admin -- <email> <password> [name]
      EXPORT_FINANCIAL_REPORTS: 'export_financial_reports',
    };
 
-   export const ROLE_PERMISSIONS = {
-     owner: [
-       // ...
-       PERMISSIONS.EXPORT_FINANCIAL_REPORTS,
-     ],
-     vet: [ /* أضفها إن كان مصرحاً له */ ],
-     farmer: [ /* أضفها إن كان مصرحاً له */ ]
-   };
+   const FARMER_PERMISSIONS = new Set([
+     // ...
+   ]);
+
+   const VET_PERMISSIONS = new Set([
+     ...FARMER_PERMISSIONS,
+     PERMISSIONS.EXPORT_FINANCIAL_REPORTS
+   ]);
+
+   const OWNER_PERMISSIONS = new Set([
+     ...VET_PERMISSIONS,
+     // ...
+   ]);
    ```
 
 2. **في المسار البرمجي (Route)**:

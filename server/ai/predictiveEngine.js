@@ -119,7 +119,7 @@ export function analyzeEstrus(cow, customBaseline = null) {
       temperature: zTemp
     },
     deviations: {
-      activitySpikeRatio: Number((currentActivity / baseline.meanActivity).toFixed(2))
+      activitySpikeRatio: baseline.meanActivity > 0 ? Number((currentActivity / baseline.meanActivity).toFixed(2)) : 1.0
     },
     inseminationWindow: {
       hoursRemaining: remainingHoursInWindow,
@@ -204,7 +204,15 @@ export function predictHealthRisks(cow, customBaseline = null) {
 export function predictCalvingOnset(cow, customBaseline = null) {
   const isPregnant = cow.status === 'pregnant' || (cow.status_label && cow.status_label.includes('حامل'));
   if (!isPregnant) {
-    return { isCalvingImminent: false, calvingProbability: 0, probability: 0, hoursEstimate: 'غير منطبق', status: 'ليست في الثلث الأخير من الحمل' };
+    return {
+      isCalvingImminent: false,
+      calvingProbability: 0,
+      probability: 0,
+      hoursEstimate: 'غير منطبق',
+      status: 'ليست في الثلث الأخير من الحمل',
+      advice: 'لا توجد مؤشرات ولادة (البقرة غير مسجلة كحامل).',
+      temperatureDropObserved: 0
+    };
   }
 
   const temp = cow.temperature ?? 38.5;
@@ -235,6 +243,7 @@ export function predictCalvingOnset(cow, customBaseline = null) {
   return {
     isCalvingImminent: calvingProb >= 70,
     calvingProbability: calvingProb,
+    probability: calvingProb,
     status,
     hoursEstimate,
     advice,
@@ -280,8 +289,10 @@ export function detectEarlyLameness(cow, customBaseline = null) {
  * 6. الحساب الديناميكي لمؤشر الإجهاد الحراري (THI) وتأثيره على إنتاج الحليب
  */
 export function calculateTHI(ambientTemp = 31, relativeHumidity = 55) {
-  const rhDecimal = relativeHumidity / 100;
-  const thi = 0.8 * ambientTemp + rhDecimal * (ambientTemp - 14.4) + 46.4;
+  const safeTemp = Number.isFinite(Number(ambientTemp)) ? Number(ambientTemp) : 31;
+  const clampedRh = Math.max(0, Math.min(100, Number.isFinite(Number(relativeHumidity)) ? Number(relativeHumidity) : 55));
+  const rhDecimal = clampedRh / 100;
+  const thi = 0.8 * safeTemp + rhDecimal * (safeTemp - 14.4) + 46.4;
   const roundedTHI = Number(thi.toFixed(1));
 
   let status = 'راحة حرارية ممتازة';

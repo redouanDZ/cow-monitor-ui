@@ -36,8 +36,13 @@ async function runTests() {
   });
 
   try {
-    // 1. Prepare Farm & Users (Admin, Vet, Farmer)
+    // 1. Prepare Farm & Users (Admin, Vet, Farmer) and clear prior test runs for idempotency
     const testFarmId = 'farm-review-test';
+    db.prepare('DELETE FROM alert_reviews WHERE farm_id = ?').run(testFarmId);
+    db.prepare('DELETE FROM insemination_outcomes WHERE farm_id = ?').run(testFarmId);
+    db.prepare('DELETE FROM manual_events WHERE farm_id = ?').run(testFarmId);
+    db.prepare('DELETE FROM alerts WHERE farm_id = ?').run(testFarmId);
+    db.prepare('DELETE FROM cows WHERE farm_id = ?').run(testFarmId);
     db.prepare("INSERT OR REPLACE INTO farms (id, name, location) VALUES (?, 'مزرعة الاختبار السريري', 'الواحة')").run(testFarmId);
 
     const vetHash = await hashPassword('VetSecure2026!');
