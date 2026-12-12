@@ -37,8 +37,12 @@
 
 #include "secrets.h"
 
-// Device Identity (Loaded securely from secrets.h: SECRET_KEY, WIFI_SSID, WIFI_PASS, SERVER_ENDPOINT)
-const char* DEVICE_ID       = "ESP32-CM-9A4B";
+#ifndef DEVICE_ID
+#error "DEVICE_ID must be defined in secrets.h (copy from BOVIMOOVE Devices/Add Cow modal)"
+#endif
+#ifndef SECRET_KEY
+#error "SECRET_KEY must be defined in secrets.h (copy from BOVIMOOVE Devices/Add Cow modal)"
+#endif
 
 // Sleep & Sampling Intervals
 #define TIME_TO_SLEEP_SEC   300    // Deep sleep for 5 minutes between telemetry transmissions
@@ -273,6 +277,7 @@ bool sendTelemetryPayload(float temp, int activity, int battery) {
   String hmacSig = computeHMAC(DEVICE_ID, timestampStr, tempStr, activity, battery, rssi);
 
   HTTPClient http;
+  http.setTimeout(8000);
   http.begin(SERVER_ENDPOINT);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Signature", hmacSig);

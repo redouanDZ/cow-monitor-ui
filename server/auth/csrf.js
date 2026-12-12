@@ -19,7 +19,8 @@ export function createCSRFProtection() {
     }
 
     // 2. مسارات إدخال الأطواق معفاة لأنها موثقة بـ HMAC وتعمل بدون كوكيز
-    if (req.path.startsWith('/api/telemetry/ingest') || req.path.startsWith('/api/telemetry/lora-ingest')) {
+    const normalizedPath = ((req.path || '').toLowerCase().replace(/\/+$/, '')) || '/';
+    if (normalizedPath === '/api/telemetry/ingest' || normalizedPath === '/api/telemetry/lora-ingest') {
       return next();
     }
 

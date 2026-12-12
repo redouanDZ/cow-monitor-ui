@@ -139,30 +139,17 @@ script-src 'self';
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 
-// 1. شهادة الجذر (Root CA) الصادرة من Let's Encrypt (ISRG Root X1)
-const char* ROOT_CA_CERT = \
-"-----BEGIN CERTIFICATE-----\n" \
-"MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw\n" \
-"TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh\n" \
-"cmNoIEdyb3VwMRUwEwYDVQQDEwxJU1JHIFJvb3QgWDEwHhcNMTUwNjA0MTEwNDM4\n" \
-"WhcNMzUwNjA0MTEwNDM4WjBPMQswCQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJu\n" \
-"ZXQgU2VjdXJpdHkgUmVzZWFyY2ggR3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBY\n" \
-"MTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAK3oJHP0FDfzm54rVygc\n" \
-"h77ct984kIxuPOZXoHj3dcKi/vVqbvYATyjb3miGbESTtrFj/RQSa78f0uoxmyF+\n" \
-"0TM8ukj13Xnfs7j/EvEhmkvBioZxaUpmZmyPfjxwv60pIgbz5MDmgK7iS4+3mX6U\n" \
-"A5/TR5d8S5JlCd88U46At8TVL998bqUHxz8N04gTeT++92mlReDO3tdNafyQOhx7\n" \
-"GYdC5YLZZU5cgB9v7hxZaduN+EAgcK33180DCUPmDNe0XY9RUUAjgotw8Ri94644\n" \
-"lg3Ple8856dNpqGQGQWuJNW5KovM22227zs6WOtyTQIDAQABo0IwQDAOBgNVHQ8B\n" \
-"Af8EBAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQU5KAbsScene5DEtg5\n" \
-"enepT83VoiYwDQYJKoZIhvcNAQELBQADggIBAKMLstIKdaOGZuWuQHP8IZJrAK2C\n" \
-"ovnIbMU9203cdWglNHNKzfoc0Wq070PO951UC0GC224hvnet9TyL48UrcfUXTrAZ\n" \
-"CxES02DHBODRx0GJWU60U5LNSUZ83+Ko8krjfz8HBV1U28An4onuUIAu7mT35JY2\n" \
-"bpTC20Ux8aGVExGUUawxDA834e9Rgl2AL30FdAZPtG8a4r3FVIf8PdD/H55znO07\n" \
-"WUsobMmVYtwuidNZhPwdLGO+6KexYTAt713H63HzgOf29w9xP0ccP07TVG4uyyR5\n" \
-"220MGOQWD5L+H4nGAb29ry67aP2250102030405060708090a0b0c0d0e0f1011\n" \
-"-----END CERTIFICATE-----\n";
+// 1. شهادة الجذر (Root CA) الموثوقة (مثلاً ISRG Root X1 لـ Let's Encrypt)
+// احصل على الشهادة الأصلية مباشرة من: https://letsencrypt.org/certs/isrgrootx1.pem
+// أو عبر الأمر: openssl s_client -showcerts -connect your-domain.example:443 </dev/null
+const char* ROOT_CA_CERT = R"EOF(
+-----BEGIN CERTIFICATE-----
+<PASTE_YOUR_AUTHENTIC_ROOT_CA_PEM_HERE>
+-----END CERTIFICATE-----
+)EOF";
 
 void sendTelemetrySecure(const String& payloadJson, const String& hmacSignature) {
+  // ملاحظة: يتطلب التحقق من صلاحية الشهادة مزامنة الوقت مسبقاً عبر configTime(...)
   WiFiClientSecure client;
   
   // ✅ التحقق الإلزامي من الشهادة لمنع هجمات الوسيط (MITM)
@@ -171,6 +158,7 @@ void sendTelemetrySecure(const String& payloadJson, const String& hmacSignature)
   // ⛔ تجنب استخدام client.setInsecure() في بيئات الإنتاج نهائياً!
 
   HTTPClient https;
+  https.setTimeout(8000);
   if (https.begin(client, "https://farm.cowmonitor.com/api/telemetry/ingest")) {
     https.addHeader("Content-Type", "application/json");
     https.addHeader("X-Signature", hmacSignature);

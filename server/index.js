@@ -302,8 +302,9 @@ app.use('/api/auth', createAuthRouter(terminateWebSockets));
 
 // 5. Public Whitelist vs Protected Routes Gatekeeper
 app.use((req, res, next) => {
-  const reqPath = req.path;
-  if (!reqPath.startsWith('/api')) {
+  const rawPath = (req.path || '').toLowerCase();
+  const reqPath = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
+  if (reqPath !== '/api' && !reqPath.startsWith('/api/')) {
     return next();
   }
 
@@ -353,7 +354,8 @@ const distDir = path.resolve('dist');
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir));
   app.use((req, res, next) => {
-    if (req.path.startsWith('/api') || req.method !== 'GET') return next();
+    const normalizedPath = (req.path || '').toLowerCase();
+    if (normalizedPath === '/api' || normalizedPath.startsWith('/api/') || req.method !== 'GET') return next();
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }

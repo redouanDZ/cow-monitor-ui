@@ -587,6 +587,28 @@ async function runTestSuite() {
     });
     assert(evilIpSubdomainRes.status === 403, 'حظر هجوم CSRF بأصل مخادع https://127.0.0.1:5000.evil.com (403)');
 
+    // Prefix-bypass attempt on CSRF telemetry exemption must be blocked (403)
+    const csrfPrefixBypassRes = await fetch(`${BASE_URL}/api/telemetry/ingest-evil`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cookie': ownerCookie,
+        'Origin': 'https://evil-attacker-site.com'
+      },
+      body: JSON.stringify({})
+    });
+    assert(csrfPrefixBypassRes.status === 403, 'حظر محاولة تجاوز استثناء CSRF عبر مسار مبدوء بـ /api/telemetry/ingest-evil (403)');
+
+    // Case-insensitive API gatekeeper checks (must NOT bypass requireAuth via /API/...)
+    const upperCaseCowsRes = await fetch(`${BASE_URL}/API/cows`);
+    assert(upperCaseCowsRes.status === 401, 'رفض الوصول غير المصرح لـ /API/cows بحالة أحرف كبيرة (401)');
+
+    const mixedCaseDevicesRes = await fetch(`${BASE_URL}/Api/devices/`);
+    assert(mixedCaseDevicesRes.status === 401, 'رفض الوصول غير المصرح لـ /Api/devices/ بحالة أحرف مختلطة (401)');
+
+    const upperCaseFarmStatsRes = await fetch(`${BASE_URL}/API/farm/stats`);
+    assert(upperCaseFarmStatsRes.status === 401, 'رفض الوصول غير المصرح لـ /API/farm/stats بحالة أحرف كبيرة (401)');
+
     // -------------------------------------------------------------
     // Test 9: WebSocket Authentication & Farm Broadcast Scoping
     // -------------------------------------------------------------

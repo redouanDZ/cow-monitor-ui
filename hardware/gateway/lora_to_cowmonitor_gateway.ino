@@ -32,15 +32,20 @@
 
 #include "secrets.h"
 
-// Note: WIFI_SSID, WIFI_PASS, SERVER_ENDPOINT, and SECRET_KEY are loaded securely from secrets.h
+#ifndef SECRET_KEY
+#error "SECRET_KEY (matching server LORA_GATEWAY_SECRET) must be defined in secrets.h"
+#endif
+
+// Note: WIFI_SSID, WIFI_PASS, SERVER_ENDPOINT, and SECRET_KEY (LORA_GATEWAY_SECRET) are loaded from secrets.h.
+// Security note: Enable RF-layer AES/MIC authentication in production deployments to prevent spoofed LoRa frames.
 
 // Structure of the 12-Byte Binary Frame sent over LoRa
 #pragma pack(push, 1)
 struct CowLoRaPacket {
-  uint32_t deviceHash;       // 4 bytes: Hash of Device ID (e.g. 0x9A4B0001)
+  uint32_t deviceHash;       // 4 bytes: Collar identifier (lower 16 bits map to ESP32-CM-XXXX)
   uint16_t temperatureCenti; // 2 bytes: Temp in centi-degrees (e.g., 3865 = 38.65°C)
-  uint16_t activityIndex;    // 2 bytes: 0 - 500
-  uint16_t ruminationMins;   // 2 bytes: 0 - 1440 mins
+  uint16_t activityIndex;    // 2 bytes: 0 - 1000
+  uint16_t ruminationMins;   // 2 bytes: Optional/legacy field (0 when unused; forwarded if > 0)
   uint8_t  batteryPercent;   // 1 byte:  0 - 100%
   uint8_t  flags;            // 1 byte:  Bit 0: Fever, Bit 1: Estrus, Bit 2: LowBat
 };
@@ -57,14 +62,20 @@ void setup() {
   Serial.println("📡 Frequency: 868 MHz | Spreading Factor: SF7 | Bandwidth: 125kHz");
   Serial.println("📡 ========================================================\n");
 
-  // Connect Gateway to Farm Wi-Fi
+  // Connect Gateway to Farm Wi-Fi (bounded wait so LoRa radio still initializes)
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   Serial.print("🌐 Connecting Gateway to Local Farm Network");
-  while (WiFi.status() != WL_CONNECTED) {
+  int wifiAttempts = 0;
+  while (WiFi.status() != WL_CONNECTED && wifiAttempts < 30) {
     delay(400);
     Serial.print(".");
+    wifiAttempts++;
   }
-  Serial.printf("\n✅ Gateway Connected! IP Address: %s\n", WiFi.localIP().toString().c_str());
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("\n✅ Gateway Connected! IP Address: %s\n", WiFi.localIP().toString().c_str());
+  } else {
+    Serial.println("\n⚠️ Wi-Fi connection timed out at boot; will retry on incoming packets.");
+  }
 
   // Setup SPI and LoRa Transceiver
   SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_SS);
@@ -72,7 +83,10 @@ void setup() {
   if (!LoRa.begin(LORA_BAND)) {
     Serial.println("❌ LoRa initialization failed! Check wiring.");
   } else {
-    Serial.println("📻 LoRa Transceiver Ready. Listening for cow telemetry packets...");
+    LoRa.setSpreadingFactor(7);
+    LoRa.setSignalBandwidth(125E3);
+    LoRa.enableCrc();
+    Serial.println("📻 LoRa Transceiver Ready (SF7, 125kHz, CRC enabled). Listening for cow telemetry packets...");
   }
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 }
@@ -111,8 +125,12 @@ String getGatewayUtcTimestamp() {
   return String(timeBuffer);
 }
 
-String computeGatewayHMAC(const String& deviceId, const String& timestamp, const String& tempStr, int activity, int battery, int rssi) {
-  String payload = deviceId + ":" + timestamp + ":" + tempStr + ":" + String(activity) + ":" + String(battery) + ":" + String(rssi);
+String computeGatewayHMAC(const String& deviceId, const String& timestamp, const String& tempStr, int activity, int ruminationMins, int battery, int rssi) {
+  String payload = deviceId + ":" + timestamp + ":" + tempStr + ":" + String(activity);
+  if (ruminationMins > 0) {
+    payload += ":" + String(ruminationMins);
+  }
+  payload += ":" + String(battery) + ":" + String(rssi);
 
   byte hmacResult[32];
   mbedtls_md_context_t ctx;
@@ -140,6 +158,13 @@ void forwardToBackend(const CowLoRaPacket& packet, int packetRssi, float snr) {
     return;
   }
 
+  // Reject obviously corrupted RF payloads before signing/relaying
+  if (packet.temperatureCenti < 3400 || packet.temperatureCenti > 4400 ||
+      packet.activityIndex > 1000 || packet.batteryPercent > 100) {
+    Serial.println("⚠️ [LoRa Gateway] Dropped out-of-range RF packet");
+    return;
+  }
+
   float temp = packet.temperatureCenti / 100.0f;
   String tempStr = formatFloatForHmac(temp);
   char devIdBuffer[32];
@@ -151,10 +176,19 @@ void forwardToBackend(const CowLoRaPacket& packet, int packetRssi, float snr) {
     return;
   }
 
-  String signature = computeGatewayHMAC(devIdBuffer, timestampStr, tempStr, packet.activityIndex, packet.batteryPercent, packetRssi);
+  String signature = computeGatewayHMAC(
+    devIdBuffer,
+    timestampStr,
+    tempStr,
+    packet.activityIndex,
+    packet.ruminationMins,
+    packet.batteryPercent,
+    packetRssi
+  );
 
-  // Build JSON for server ingest (Temperature + Activity only)
+  // Build JSON for server ingest
   HTTPClient http;
+  http.setTimeout(8000);
   http.begin(SERVER_ENDPOINT);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Signature", signature);
@@ -164,8 +198,12 @@ void forwardToBackend(const CowLoRaPacket& packet, int packetRssi, float snr) {
   jsonBody += "\"timestamp\":\"" + timestampStr + "\",";
   jsonBody += "\"temperature\":" + tempStr + ",";
   jsonBody += "\"activityIndex\":" + String(packet.activityIndex) + ",";
+  if (packet.ruminationMins > 0) {
+    jsonBody += "\"ruminationMinutes\":" + String(packet.ruminationMins) + ",";
+  }
   jsonBody += "\"battery\":" + String(packet.batteryPercent) + ",";
   jsonBody += "\"rssi\":" + String(packetRssi) + ",";
+  jsonBody += "\"flags\":" + String(packet.flags) + ",";
   jsonBody += "\"snr\":" + String(snr, 1) + ",";
   jsonBody += "\"gatewayProtocol\":\"LoRa-SF7-868MHz\"";
   jsonBody += "}";
