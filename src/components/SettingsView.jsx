@@ -18,11 +18,13 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/useAuth';
+import { useLanguage } from '../context/useLanguage';
 import { sound } from '../services/soundAlerts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 
 export default function SettingsView({ farmStats, onRefresh }) {
   const { role, activeFarm, activeFarmId, hasPermission } = useAuth();
+  const { lang, dir, setLang, tr } = useLanguage();
   const [activeSubTab, setActiveSubTab] = useState('thresholds'); // 'thresholds' | 'preferences' | 'team'
   
   // Settings Form State (null = use latest farmStats prop until user edits)
@@ -127,17 +129,17 @@ export default function SettingsView({ farmStats, onRefresh }) {
     const parsedActivity = parseInt(activityThreshold, 10);
 
     if (isNaN(parsedFever) || parsedFever < 38.0 || parsedFever > 42.0) {
-      setErrorMsg('عتبة إنذار الحمى يجب أن تكون قيمة صحيحة بين 38.0°C و 42.0°C');
+      setErrorMsg(tr('عتبة إنذار الحمى يجب أن تكون قيمة صحيحة بين 38.0°C و 42.0°C', 'Le seuil de fièvre doit être compris entre 38.0°C et 42.0°C'));
       return;
     }
 
     if (isNaN(parsedActivity) || parsedActivity < 20 || parsedActivity > 250) {
-      setErrorMsg('عتبة انخفاض الحركة يجب أن تكون قيمة صحيحة بين 20 و 250');
+      setErrorMsg(tr('عتبة انخفاض الحركة يجب أن تكون قيمة صحيحة بين 20 و 250', 'Le seuil d’activité doit être compris entre 20 et 250'));
       return;
     }
 
     if (!farmName.trim()) {
-      setErrorMsg('اسم المزرعة مطلوب ولا يمكن تركه فارغاً');
+      setErrorMsg(tr('اسم المزرعة مطلوب ولا يمكن تركه فارغاً', 'Le nom de la ferme est requis'));
       return;
     }
 
@@ -227,22 +229,22 @@ export default function SettingsView({ farmStats, onRefresh }) {
   const getRoleBadge = (r) => {
     switch (r) {
       case 'owner':
-        return <span style={{ background: 'var(--warning-light)', color: 'var(--warning-text)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>مالك المزرعة</span>;
+        return <span style={{ background: 'var(--warning-light)', color: 'var(--warning-text)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>{tr('مالك المزرعة', 'Propriétaire')}</span>;
       case 'vet':
-        return <span style={{ background: 'var(--info-light)', color: 'var(--info-text)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>طبيب بيطري</span>;
+        return <span style={{ background: 'var(--info-light)', color: 'var(--info-text)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>{tr('طبيب بيطري', 'Vétérinaire')}</span>;
       case 'farmer':
       default:
-        return <span style={{ background: 'var(--surface-subtle)', color: 'var(--text-muted)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>مزارع ميداني</span>;
+        return <span style={{ background: 'var(--surface-subtle)', color: 'var(--text-muted)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>{tr('مزارع ميداني', 'Éleveur')}</span>;
     }
   };
 
   return (
-    <div className="content-body" style={{ maxWidth: '960px', direction: 'rtl' }}>
+    <div className="content-body" style={{ maxWidth: '960px', direction: dir }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '14px' }}>
         <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800', margin: 0 }}>إعدادات المنظومة والمزرعة</h2>
+          <h2 style={{ fontSize: '24px', fontWeight: '800', margin: 0 }}>{tr('إعدادات المنظومة والمزرعة', 'Paramètres de la ferme et du système')}</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            {activeFarm?.name || 'مزرعة الأبقار'} • {activeFarm?.location || 'المنطقة الزراعية'}
+            {activeFarm?.name || tr('مزرعة الأبقار', 'Ferme laitière')} • {activeFarm?.location || tr('المنطقة الزراعية', 'Zone agricole')}
           </p>
         </div>
 
@@ -255,7 +257,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
             className={`subtab-btn ${activeSubTab === 'thresholds' ? 'active' : ''}`}
           >
             <Sliders size={16} />
-            <span>عتبات التنبيه</span>
+            <span>{tr('عتبات التنبيه', 'Seuils d’alerte')}</span>
           </button>
 
           <button
@@ -265,7 +267,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
             className={`subtab-btn ${activeSubTab === 'preferences' ? 'active' : ''}`}
           >
             <Moon size={16} />
-            <span>المظهر والصوت</span>
+            <span>{tr('المظهر واللغة والصوت', 'Langue, Thème & Son')}</span>
           </button>
 
           <button
@@ -275,7 +277,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
             className={`subtab-btn ${activeSubTab === 'team' ? 'active' : ''}`}
           >
             <Users size={16} />
-            <span>إدارة الفريق</span>
+            <span>{tr('إدارة الفريق', 'Équipe')}</span>
           </button>
         </div>
       </div>
@@ -309,11 +311,11 @@ export default function SettingsView({ farmStats, onRefresh }) {
           )}
 
           <div>
-            <h3 className="settings-section-title">بيانات المزرعة الرسمية</h3>
+            <h3 className="settings-section-title">{tr('بيانات المزرعة الرسمية', 'Informations de la ferme')}</h3>
             <div className="grid-2col">
               <div>
                 <label htmlFor="settings-farm-name" className="settings-field-label">
-                  اسم المزرعة
+                  {tr('اسم المزرعة', 'Nom de la ferme')}
                 </label>
                 <input 
                   id="settings-farm-name"
@@ -326,7 +328,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
               </div>
               <div>
                 <label htmlFor="settings-farm-location" className="settings-field-label">
-                  الموقع الجغرافي
+                  {tr('الموقع الجغرافي', 'Localisation')}
                 </label>
                 <input 
                   id="settings-farm-location"
@@ -341,13 +343,13 @@ export default function SettingsView({ farmStats, onRefresh }) {
           </div>
 
           <div className="settings-divider-top">
-            <h3 className="settings-section-title">عتبات الإنذار المبكر الحيوية</h3>
+            <h3 className="settings-section-title">{tr('عتبات الإنذار المبكر الحيوية', 'Seuils d’alerte biométrique')}</h3>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                   <label htmlFor="settings-fever-range" style={{ fontSize: '14px', fontWeight: '700' }}>
-                    عتبة إنذار الحمى (الحرارة القصوى)
+                    {tr('عتبة إنذار الحمى (الحرارة القصوى)', 'Seuil d’alerte fièvre (temp. max)')}
                   </label>
                   <span style={{ fontWeight: 'bold', color: 'var(--critical)' }}>{feverThreshold}°C</span>
                 </div>
@@ -368,9 +370,9 @@ export default function SettingsView({ farmStats, onRefresh }) {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                   <label htmlFor="settings-activity-range" style={{ fontSize: '14px', fontWeight: '700' }}>
-                    عتبة انخفاض الحركة اليومي (الخمول الحركي)
+                    {tr('عتبة انخفاض الحركة اليومي (الخمول الحركي)', 'Seuil d’activité minimale (léthargie)')}
                   </label>
-                  <span style={{ fontWeight: 'bold', color: 'var(--warning)' }}>{activityThreshold} نقطة</span>
+                  <span style={{ fontWeight: 'bold', color: 'var(--warning)' }}>{activityThreshold} {tr('نقطة', 'pts')}</span>
                 </div>
                 <input 
                   id="settings-activity-range"
@@ -397,24 +399,58 @@ export default function SettingsView({ farmStats, onRefresh }) {
                 style={{ padding: '10px 24px', display: 'flex', alignItems: 'center', gap: '8px', minHeight: '44px', opacity: isSaving ? 0.7 : 1 }}
               >
                 {isSaving ? <Loader2 size={18} className="spin-icon" /> : saved ? <Check size={18} /> : <Save size={18} />}
-                <span>{isSaving ? 'جاري الحفظ...' : saved ? 'تم الحفظ والتطبيق بنجاح!' : 'حفظ الإعدادات والعتبات'}</span>
+                <span>{isSaving ? tr('جاري الحفظ...', 'Enregistrement...') : saved ? tr('تم الحفظ والتطبيق بنجاح!', 'Enregistré avec succès !') : tr('حفظ الإعدادات والعتبات', 'Enregistrer les paramètres')}</span>
               </button>
             </div>
           )}
         </form>
       )}
 
-      {/* 2. Preferences SubTab: Theme & Accessibility Alerts */}
+      {/* 2. Preferences SubTab: Language, Theme & Accessibility Alerts */}
       {activeSubTab === 'preferences' && (
         <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-          {/* Theme Switcher */}
+          {/* Language Switcher */}
           <div>
             <h3 style={{ fontSize: '17px', fontWeight: '700', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>{tr('لغة التطبيق (العربية / الفرنسية)', 'Langue de l’application (AR / FR)')}</span>
+            </h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '14px' }}>
+              {tr('اختر لغة الواجهة المفضلة لديك مع تبديل اتجاه الصفحة تلقائياً.', 'Choisissez la langue de l’interface avec bascule automatique RTL/LTR.')}
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              <button
+                type="button"
+                onClick={() => setLang('ar')}
+                className={`action-btn settings-tab-btn ${lang === 'ar' ? 'action-btn-primary' : ''}`}
+                style={{ border: lang === 'ar' ? '2px solid var(--primary)' : '1px solid var(--border-card)' }}
+              >
+                <div className="settings-tab-text">
+                  <div className="settings-tab-title">العربية (AR)</div>
+                  <div className="settings-tab-sub">واجهة عربية كاملة (RTL)</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('fr')}
+                className={`action-btn settings-tab-btn ${lang === 'fr' ? 'action-btn-primary' : ''}`}
+                style={{ border: lang === 'fr' ? '2px solid var(--primary)' : '1px solid var(--border-card)' }}
+              >
+                <div className="settings-tab-text">
+                  <div className="settings-tab-title">Français (FR)</div>
+                  <div className="settings-tab-sub">Interface complète en français (LTR)</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Theme Switcher */}
+          <div className="settings-divider-top">
+            <h3 style={{ fontSize: '17px', fontWeight: '700', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Sun size={20} color="var(--primary)" />
-              <span>مظهر واجهة المستخدم (الوضع الفاتح / الداكن)</span>
+              <span>{tr('مظهر واجهة المستخدم (الوضع الفاتح / الداكن)', 'Thème de l’interface (Clair / Sombre)')}</span>
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
-              اختر الوضع الداكن لتوفير بطارية الجهاز أثناء العمل الليلي وتحقيق تباين مريح للعين (تباين 4.5:1 أو أعلى).
+              {tr('اختر الوضع الداكن لتوفير بطارية الجهاز أثناء العمل الليلي وتحقيق تباين مريح للعين (تباين 4.5:1 أو أعلى).', 'Choisissez le mode sombre pour le travail nocturne et un contraste confortable.')}
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
@@ -432,8 +468,8 @@ export default function SettingsView({ farmStats, onRefresh }) {
               >
                 <Sun size={18} />
                 <div className="settings-tab-text">
-                  <div className="settings-tab-title">الوضع الفاتح (Light)</div>
-                  <div className="settings-tab-sub">سطوع واضح لأشعة الشمس المباشرة</div>
+                  <div className="settings-tab-title">{tr('الوضع الفاتح (Light)', 'Mode Clair')}</div>
+                  <div className="settings-tab-sub">{tr('سطوع واضح لأشعة الشمس المباشرة', 'Lisibilité optimale en plein soleil')}</div>
                 </div>
               </button>
 
@@ -451,8 +487,8 @@ export default function SettingsView({ farmStats, onRefresh }) {
               >
                 <Moon size={18} />
                 <div className="settings-tab-text">
-                  <div className="settings-tab-title">الوضع الداكن (Dark)</div>
-                  <div className="settings-tab-sub">خلفية معتمة مريحة للرؤية الليلية</div>
+                  <div className="settings-tab-title">{tr('الوضع الداكن (Dark)', 'Mode Sombre')}</div>
+                  <div className="settings-tab-sub">{tr('خلفية معتمة مريحة للرؤية الليلية', 'Confort visuel nocturne')}</div>
                 </div>
               </button>
 
@@ -470,8 +506,8 @@ export default function SettingsView({ farmStats, onRefresh }) {
               >
                 <Smartphone size={18} />
                 <div className="settings-tab-text">
-                  <div className="settings-tab-title">تلقائي حسب نظام الجهاز</div>
-                  <div className="settings-tab-sub">التكيف مع إعدادات هاتف أو حاسوب المربي</div>
+                  <div className="settings-tab-title">{tr('تلقائي حسب نظام الجهاز', 'Système (Auto)')}</div>
+                  <div className="settings-tab-sub">{tr('التكيف مع إعدادات هاتف أو حاسوب المربي', 'Suit les préférences de l’appareil')}</div>
                 </div>
               </button>
             </div>
@@ -481,10 +517,10 @@ export default function SettingsView({ farmStats, onRefresh }) {
           <div className="settings-divider-top">
             <h3 style={{ fontSize: '17px', fontWeight: '700', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Volume2 size={20} color="var(--primary)" />
-              <span>تنبيهات الصوت والاهتزاز الحسي (Haptics)</span>
+              <span>{tr('تنبيهات الصوت والاهتزاز الحسي (Haptics)', 'Alertes sonores et vibrations')}</span>
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
-              تخصيص ردود الفعل السمعية والحركية عند رصد إنذار حرج من الطوق (كالحمى أو الشياع الشديد).
+              {tr('تخصيص ردود الفعل السمعية والحركية عند رصد إنذار حرج من الطوق (كالحمى أو الشياع الشديد).', 'Personnaliser les alertes audio/haptiques lors d’une alerte critique.')}
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '16px' }}>
@@ -495,8 +531,8 @@ export default function SettingsView({ farmStats, onRefresh }) {
               >
                 <Volume2 size={18} />
                 <div className="settings-tab-text">
-                  <div className="settings-tab-title">صوت مع اهتزاز كامل</div>
-                  <div className="settings-tab-sub">نغمة صوتية واهتزاز متكرر للتنبيهات الحرجة</div>
+                  <div className="settings-tab-title">{tr('صوت مع اهتزاز كامل', 'Son + Vibration')}</div>
+                  <div className="settings-tab-sub">{tr('نغمة صوتية واهتزاز متكرر للتنبيهات الحرجة', 'Bip sonore et vibration pour alertes critiques')}</div>
                 </div>
               </button>
 
@@ -507,8 +543,8 @@ export default function SettingsView({ farmStats, onRefresh }) {
               >
                 <Vibrate size={18} />
                 <div className="settings-tab-text">
-                  <div className="settings-tab-title">اهتزاز حسي فقط (صامت)</div>
-                  <div className="settings-tab-sub">بدون رنين صوتي مع اهتزاز مادي للموبايل</div>
+                  <div className="settings-tab-title">{tr('اهتزاز حسي فقط (صامت)', 'Vibration seule')}</div>
+                  <div className="settings-tab-sub">{tr('بدون رنين صوتي مع اهتزاز مادي للموبايل', 'Sans sonnerie, vibration mobile')}</div>
                 </div>
               </button>
 
@@ -519,8 +555,8 @@ export default function SettingsView({ farmStats, onRefresh }) {
               >
                 <VolumeX size={18} />
                 <div className="settings-tab-text">
-                  <div className="settings-tab-title">كتم كامل للتنبيهات</div>
-                  <div className="settings-tab-sub">إيقاف الصوت والاهتزاز والاعتماد على الشاشة</div>
+                  <div className="settings-tab-title">{tr('كتم كامل للتنبيهات', 'Muet')}</div>
+                  <div className="settings-tab-sub">{tr('إيقاف الصوت والاهتزاز والاعتماد على الشاشة', 'Notifications visuelles uniquement')}</div>
                 </div>
               </button>
             </div>
@@ -528,14 +564,14 @@ export default function SettingsView({ farmStats, onRefresh }) {
             {/* Test Alert Button */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', background: 'var(--surface-subtle)', borderRadius: '12px', border: '1px solid var(--border-card)' }}>
               <div>
-                <strong style={{ fontSize: '13px', display: 'block' }}>اختبار نغمة واهتزاز التنبيه الحرج</strong>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>يُشغّل النغمة والاهتزاز الآن وفق النمط المختار للتأكد من فاعلية الإشعار.</span>
+                <strong style={{ fontSize: '13px', display: 'block' }}>{tr('اختبار نغمة واهتزاز التنبيه الحرج', 'Tester l’alerte critique')}</strong>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{tr('يُشغّل النغمة والاهتزاز الآن وفق النمط المختار للتأكد من فاعلية الإشعار.', 'Joue le son et la vibration selon le mode choisi.')}</span>
               </div>
               <button
                 type="button"
                 onClick={handleTestAlert}
                 className="action-btn"
-                aria-label="اختبار صوت واهتزاز التنبيه الحرج"
+                aria-label={tr('اختبار صوت واهتزاز التنبيه الحرج', 'Tester le son d’alerte')}
                 style={{
                   minHeight: '44px',
                   padding: '8px 18px',
@@ -545,7 +581,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
                   background: testAlertPlaying ? 'var(--critical-light)' : 'var(--bg-card)'
                 }}
               >
-                {testAlertPlaying ? 'جاري الإطلاق...' : 'اختبار النغمة الآن'}
+                {testAlertPlaying ? tr('جاري الإطلاق...', 'Lecture...') : tr('اختبار النغمة الآن', 'Tester maintenant')}
               </button>
             </div>
           </div>
@@ -558,9 +594,9 @@ export default function SettingsView({ farmStats, onRefresh }) {
           <div className="glass-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
-                <h3 style={{ fontSize: '17px', fontWeight: '700', margin: 0 }}>أعضاء فريق العمل في المزرعة</h3>
+                <h3 style={{ fontSize: '17px', fontWeight: '700', margin: 0 }}>{tr('أعضاء فريق العمل في المزرعة', 'Membres de l’équipe')}</h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  الأطباء البيطريون والمزارعون المعتمدون للوصول إلى بيانات هذه المزرعة
+                  {tr('الأطباء البيطريون والمزارعون المعتمدون للوصول إلى بيانات هذه المزرعة', 'Vétérinaires et éleveurs autorisés à accéder à cette ferme')}
                 </p>
               </div>
 
@@ -569,25 +605,25 @@ export default function SettingsView({ farmStats, onRefresh }) {
                   type="button"
                   onClick={() => setIsInviteModalOpen(true)}
                   className="action-btn action-btn-primary"
-                  aria-label="دعوة عضو جديد للمزرعة"
+                  aria-label={tr('دعوة عضو جديد للمزرعة', 'Inviter un membre')}
                   style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', padding: '8px 16px', minHeight: '44px' }}
                 >
                   <UserPlus size={16} />
-                  <span>دعوة عضو جديد</span>
+                  <span>{tr('دعوة عضو جديد', 'Inviter un membre')}</span>
                 </button>
               )}
             </div>
 
             {/* Members Table */}
             <div style={{ overflowX: 'auto' }}>
-              <table className="custom-table responsive-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right' }}>
+              <table className="custom-table responsive-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'start' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border-card)', color: 'var(--text-dim)', fontSize: '12px' }}>
-                    <th className="settings-table-cell">العضو</th>
-                    <th className="settings-table-cell">البريد الإلكتروني</th>
-                    <th className="settings-table-cell">الدور الحالي</th>
-                    <th className="settings-table-cell">تاريخ الانضمام</th>
-                    {canManageTeam && <th className="settings-table-cell">الإجراءات</th>}
+                    <th className="settings-table-cell">{tr('العضو', 'Membre')}</th>
+                    <th className="settings-table-cell">{tr('البريد الإلكتروني', 'E-mail')}</th>
+                    <th className="settings-table-cell">{tr('الدور الحالي', 'Rôle')}</th>
+                    <th className="settings-table-cell">{tr('تاريخ الانضمام', 'Date d’ajout')}</th>
+                    {canManageTeam && <th className="settings-table-cell">{tr('الإجراءات', 'Actions')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -661,13 +697,13 @@ export default function SettingsView({ farmStats, onRefresh }) {
             aria-labelledby="invite-modal-title"
             className="modal-content"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '480px', direction: 'rtl' }}
+            style={{ maxWidth: '480px', direction: dir }}
           >
             <h3 id="invite-modal-title" style={{ fontSize: '18px', fontWeight: '800', marginBottom: '8px' }}>
-              دعوة عضو جديد للمزرعة
+              {tr('دعوة عضو جديد للمزرعة', 'Inviter un nouveau membre')}
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px' }}>
-              سيتم إنشاء رابط دعوة آمن ومشفر صالح لمدة 72 ساعة، يمكنك مشاركته مع العضو عبر واتساب أو البريد.
+              {tr('سيتم إنشاء رابط دعوة آمن ومشفر صالح لمدة 72 ساعة، يمكنك مشاركته مع العضو عبر واتساب أو البريد.', 'Un lien d’invitation sécurisé valable 72h sera généré pour partage.')}
             </p>
 
             {inviteError && (

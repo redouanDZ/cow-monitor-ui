@@ -1,0 +1,16 @@
+node_modules
+dist
+.git
+.github
+.env
+.env.*
+!.env.example
+screenshots
+hardware
+data
+server/cowmonitor.db*
+server/tests
+mosquitto/data
+mosquitto/log
+*.md
+!README.md

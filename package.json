@@ -10,17 +10,24 @@
     "simulate:collars": "node server/collar_simulator.js",
     "build": "vite build",
     "lint": "oxlint",
-    "test:security": "node server/tests/security.test.js",
-    "test:lora": "node server/tests/lora_hardware.test.js",
-    "test:ai": "node server/tests/ai_advanced.test.js",
-    "test:e2e": "node server/tests/e2e_integration_audit.js",
-    "test:auth": "node server/tests/auth_rbac.test.js",
-    "test:stage2": "node server/tests/telemetry_stage2.test.js",
-    "test:reviews": "node server/tests/alert_reviews_accuracy.test.js",
-    "test:stage6": "node server/tests/stage6_comprehensive.test.js",
-    "test:visual": "node server/tests/visual_responsiveness.test.js",
-    "test:all": "npm run test:security && npm run test:ai && npm run test:lora && npm run test:stage2 && npm run test:e2e && npm run test:auth && npm run test:reviews && npm run test:stage6",
-    "preview": "vite preview"
+    "test:security": "node --import ./server/tests/setup-env.js server/tests/security.test.js",
+    "test:lora": "node --import ./server/tests/setup-env.js server/tests/lora_hardware.test.js",
+    "test:mqtt": "node --import ./server/tests/setup-env.js server/tests/mqtt_dual_temp.test.js",
+    "test:ai": "node --import ./server/tests/setup-env.js server/tests/ai_advanced.test.js",
+    "test:e2e": "node --import ./server/tests/setup-env.js server/tests/e2e_integration_audit.js",
+    "test:auth": "node --import ./server/tests/setup-env.js server/tests/auth_rbac.test.js",
+    "test:stage2": "node --import ./server/tests/setup-env.js server/tests/telemetry_stage2.test.js",
+    "test:reviews": "node --import ./server/tests/setup-env.js server/tests/alert_reviews_accuracy.test.js",
+    "test:stage6": "node --import ./server/tests/setup-env.js server/tests/stage6_comprehensive.test.js",
+    "test:visual": "node --import ./server/tests/setup-env.js server/tests/visual_responsiveness.test.js",
+    "test:all": "npm run test:security && npm run test:ai && npm run test:lora && npm run test:mqtt && npm run test:stage2 && npm run test:e2e && npm run test:auth && npm run test:reviews && npm run test:stage6 && npm run test:regression",
+    "preview": "vite preview",
+    "setup": "node scripts/setup-env.mjs",
+    "start": "node server/index.js",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "test:regression": "node --import ./server/tests/setup-env.js server/tests/regression_fixes.test.js",
+    "reset-token": "node server/scripts/create_reset_token.js",
+    "collar-secrets": "node scripts/generate-collar-secrets.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
@@ -32,6 +39,7 @@
     "helmet": "^8.3.0",
     "html5-qrcode": "^2.3.8",
     "lucide-react": "^1.61.0",
+    "mqtt": "^5.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ws": "^8.22.0"
@@ -43,5 +51,8 @@
     "oxlint": "^1.88.0",
     "playwright": "^1.64.1",
     "vite": "^8.3.4"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, UserPlus, Lock, User, Eye, EyeOff } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/useAuth';
+import { useLanguage } from '../context/useLanguage';
 import BrandLogo from './BrandLogo';
 
 export default function InviteAcceptView({ onDone }) {
   const { isAuthenticated, checkAuth } = useAuth();
+  const { dir, tr } = useLanguage();
   const [token] = useState(() => {
     try {
       return new URLSearchParams(window.location.search).get('token') || '';
@@ -27,7 +29,7 @@ export default function InviteAcceptView({ onDone }) {
     let ignore = false;
     async function loadInvite() {
       if (!token) {
-        setError('رابط الدعوة غير مكتمل أو يفتقد رمز التحقق');
+        setError(tr('رابط الدعوة غير مكتمل أو يفتقد رمز التحقق', 'Lien d’invitation incomplet ou jeton manquant'));
         setLoading(false);
         return;
       }
@@ -36,7 +38,7 @@ export default function InviteAcceptView({ onDone }) {
         if (res && res.success && res.invitation) {
           setInvite(res.invitation);
         } else {
-          setError(res?.error || 'رابط الدعوة غير صالح أو منتهي الصلاحية');
+          setError(res?.error || tr('رابط الدعوة غير صالح أو منتهي الصلاحية', 'Lien d’invitation invalide ou expiré'));
         }
         setLoading(false);
       }
@@ -45,7 +47,7 @@ export default function InviteAcceptView({ onDone }) {
     return () => {
       ignore = true;
     };
-  }, [token]);
+  }, [token, tr]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -59,12 +61,12 @@ export default function InviteAcceptView({ onDone }) {
         password: password || undefined
       });
       if (res && res.success) {
-        setAcceptedMsg(res.message || 'تم تفعيل العضوية بنجاح! يمكنك الآن تسجيل الدخول.');
+        setAcceptedMsg(res.message || tr('تم تفعيل العضوية بنجاح! يمكنك الآن تسجيل الدخول.', 'Compte activé avec succès ! Vous pouvez maintenant vous connecter.'));
       } else {
-        setError(res?.error || 'تعذر قبول الدعوة');
+        setError(res?.error || tr('تعذر قبول الدعوة', 'Impossible d’accepter l’invitation'));
       }
     } catch (err) {
-      setError(err.message || 'حدث خطأ أثناء قبول الدعوة');
+      setError(err.message || tr('حدث خطأ أثناء قبول الدعوة', 'Erreur lors de l’acceptation de l’invitation'));
     } finally {
       setSubmitting(false);
     }
@@ -92,7 +94,7 @@ export default function InviteAcceptView({ onDone }) {
       justifyContent: 'center',
       background: 'var(--bg-app)',
       padding: '20px',
-      direction: 'rtl'
+      direction: dir
     }}>
       <div className="glass-card" style={{ width: '100%', maxWidth: '460px', padding: '32px' }}>
         <div style={{ textAlign: 'center', marginBottom: '22px' }}>
@@ -100,16 +102,16 @@ export default function InviteAcceptView({ onDone }) {
             <BrandLogo variant="mark" size={60} label="" />
           </div>
           <h1 style={{ fontSize: '22px', fontWeight: '800', margin: '0 0 6px 0' }}>
-            دعوة انضمام إلى BOVIMOOVE
+            {tr('دعوة انضمام إلى BOVIMOOVE', 'Invitation à rejoindre BOVIMOOVE')}
           </h1>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
-            تفعيل العضوية والوصول إلى بيانات المزرعة
+            {tr('تفعيل العضوية والوصول إلى بيانات المزرعة', 'Activation du compte et accès aux données de la ferme')}
           </p>
         </div>
 
         {loading ? (
           <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-muted)' }}>
-            جاري التحقق من رابط الدعوة...
+            {tr('جاري التحقق من رابط الدعوة...', 'Vérification du lien d’invitation...')}
           </div>
         ) : acceptedMsg ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', textAlign: 'center' }}>
@@ -130,7 +132,7 @@ export default function InviteAcceptView({ onDone }) {
               <span>{acceptedMsg}</span>
             </div>
             <button type="button" onClick={goToLogin} className="action-btn action-btn-primary" style={{ minHeight: '44px' }}>
-              الانتقال لتسجيل الدخول
+              {tr('الانتقال لتسجيل الدخول', 'Aller à la connexion')}
             </button>
           </div>
         ) : error && !invite ? (
@@ -151,7 +153,7 @@ export default function InviteAcceptView({ onDone }) {
               <span>{error}</span>
             </div>
             <button type="button" onClick={goToLogin} className="action-btn" style={{ minHeight: '44px' }}>
-              العودة إلى صفحة الدخول
+              {tr('العودة إلى صفحة الدخول', 'Retour à la connexion')}
             </button>
           </div>
         ) : (
@@ -163,9 +165,9 @@ export default function InviteAcceptView({ onDone }) {
               border: '1px solid var(--border-card)',
               fontSize: '13px'
             }}>
-              <div>المزرعة: <strong>{invite?.farmName}</strong></div>
-              <div style={{ marginTop: '4px' }}>البريد المدعو: <strong dir="ltr">{invite?.email}</strong></div>
-              <div style={{ marginTop: '4px' }}>الدور الممنوح: <strong>{invite?.role}</strong></div>
+              <div>{tr('المزرعة:', 'Ferme :')} <strong>{invite?.farmName}</strong></div>
+              <div style={{ marginTop: '4px' }}>{tr('البريد المدعو:', 'E-mail invité :')} <strong dir="ltr">{invite?.email}</strong></div>
+              <div style={{ marginTop: '4px' }}>{tr('الدور الممنوح:', 'Rôle attribué :')} <strong>{invite?.role}</strong></div>
             </div>
 
             {error && (
@@ -188,7 +190,7 @@ export default function InviteAcceptView({ onDone }) {
 
             <div>
               <label htmlFor="invite-accept-name" className="modal-field-label">
-                الاسم الكامل (مطلوب للحسابات الجديدة)
+                {tr('الاسم الكامل (مطلوب للحسابات الجديدة)', 'Nom complet (requis pour un nouveau compte)')}
               </label>
               <div style={{ position: 'relative' }}>
                 <input

@@ -11,8 +11,10 @@ import {
   Milk,
   ChevronLeft
 } from 'lucide-react';
+import { useLanguage } from '../context/useLanguage';
 
 export default function DashboardView({ farmStats, cows = [], onSelectCow, setActiveTab }) {
+  const { tr } = useLanguage();
   const stats = farmStats || {};
   const criticalCows = cows.filter(c => c.status === 'treatment' || c.status === 'estrus');
   const avgTemp = cows.length > 0
@@ -56,9 +58,9 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
       {/* Top Welcome & Farm Meta */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>مرحباً بك في {stats.farmName || 'مزرعة BOVIMOOVE'}</h2>
+          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>{tr('مرحباً بك في ', 'Bienvenue à ')}{stats.farmName || tr('مزرعة BOVIMOOVE', 'Ferme BOVIMOOVE')}</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            الموقع: {stats.location || 'غير محدد'} | بث المؤشرات الحيوية يتم لحظياً عبر مستشعرات ESP32
+            {tr('الموقع:', 'Site :')} {stats.location || tr('غير محدد', 'Non spécifié')} | {tr('بث المؤشرات الحيوية يتم لحظياً عبر مستشعرات ESP32', 'Télémétrie temps réel via capteurs ESP32')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
@@ -66,11 +68,11 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
             type="button"
             onClick={() => setActiveTab('herd')} 
             className="action-btn action-btn-primary"
-            aria-label="استعراض القطيع الكامل"
+            aria-label={tr('استعراض القطيع الكامل', 'Voir tout le troupeau')}
             style={{ minHeight: '44px' }}
           >
             <Users size={16} />
-            <span>استعراض القطيع الكامل</span>
+            <span>{tr('استعراض القطيع الكامل', 'Voir tout le troupeau')}</span>
           </button>
         </div>
       </div>
@@ -79,11 +81,11 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
       <div className="metrics-grid">
         <div className="metric-card">
           <div className="metric-info">
-            <h4>إجمالي القطيع المفحوص</h4>
+            <h4>{tr('إجمالي القطيع المفحوص', 'Effectif total suivi')}</h4>
             <div className="metric-value">{stats.totalCows ?? cows.length}</div>
             <div className="metric-sub" style={{ color: 'var(--primary)' }}>
               <ArrowUpRight size={14} />
-              <span>{stats.milkingCows ?? 0} بقرة في مرحلة الحلب</span>
+              <span>{stats.milkingCows ?? 0} {tr('بقرة في مرحلة الحلب', 'vache(s) en lactation')}</span>
             </div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
@@ -93,11 +95,11 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
 
         <div className="metric-card">
           <div className="metric-info">
-            <h4>متوسط الإنتاج اليومي للحليب</h4>
-            <div className="metric-value">{stats.avgMilkYield ?? 0} <span style={{ fontSize: '16px', fontWeight: 'normal' }}>لتر/بقرة</span></div>
+            <h4>{tr('متوسط الإنتاج اليومي للحليب', 'Production laitière moy./jour')}</h4>
+            <div className="metric-value">{stats.avgMilkYield ?? 0} <span style={{ fontSize: '16px', fontWeight: 'normal' }}>{tr('لتر/بقرة', 'L/vache')}</span></div>
             <div className="metric-sub" style={{ color: 'var(--cyan)' }}>
               <TrendingUp size={14} />
-              <span>متصل: {stats.collarsOnline ?? 0} / {stats.collarsTotal ?? 0} طوق</span>
+              <span>{tr('متصل:', 'En ligne :')} {stats.collarsOnline ?? 0} / {stats.collarsTotal ?? 0} {tr('طوق', 'collier(s)')}</span>
             </div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--cyan-light)', color: 'var(--cyan)' }}>
@@ -107,11 +109,11 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
 
         <div className="metric-card">
           <div className="metric-info">
-            <h4>كشف حالات الشبق (Estrus)</h4>
+            <h4>{tr('كشف حالات الشبق (Estrus)', 'Détection des chaleurs (Estrus)')}</h4>
             <div className="metric-value" style={{ color: 'var(--warning)' }}>{stats.estrusDetected ?? 0}</div>
             <div className="metric-sub" style={{ color: 'var(--warning)' }}>
               <Flame size={14} />
-              <span>جاهزة للتلقيح الفوري</span>
+              <span>{tr('جاهزة للتلقيح الفوري', 'Prêtes pour insémination')}</span>
             </div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--warning-light)', color: 'var(--warning)' }}>
@@ -121,11 +123,11 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
 
         <div className="metric-card">
           <div className="metric-info">
-            <h4>حالات صحية تحت المتابعة</h4>
+            <h4>{tr('حالات صحية تحت المتابعة', 'Cas sanitaires à suivre')}</h4>
             <div className="metric-value" style={{ color: 'var(--critical)' }}>{stats.cowsUnderTreatment ?? 0}</div>
             <div className="metric-sub" style={{ color: 'var(--critical)' }}>
               <AlertTriangle size={14} />
-              <span>اشتباه حمى والتهاب ضرع</span>
+              <span>{tr('اشتباه حمى والتهاب ضرع', 'Suspicion fièvre / mammite')}</span>
             </div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--critical-light)', color: 'var(--critical)' }}>
@@ -140,18 +142,18 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
         <div className="glass-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
             <div>
-              <h3 style={{ fontSize: '17px', fontWeight: '700' }}>مؤشرات القطيع الحيوية (درجة الحرارة ومؤشر الحركة)</h3>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>متوسط القياسات الحية المستلمة من أطواق ESP32 على مدار اليوم</p>
+              <h3 style={{ fontSize: '17px', fontWeight: '700' }}>{tr('مؤشرات القطيع الحيوية (درجة الحرارة ومؤشر الحركة)', 'Constantes du troupeau (Température & Activité)')}</h3>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{tr('متوسط القياسات الحية المستلمة من أطواق ESP32 على مدار اليوم', 'Moyenne des mesures reçues des colliers ESP32')}</p>
             </div>
             <span className="badge" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
-              مباشر (تحديث كل 30 ثانية)
+              {tr('مباشر (تحديث كل 30 ثانية)', 'En direct (30s)')}
             </span>
           </div>
 
           {/* Custom SVG Trend Chart */}
           {sampleCows.length === 0 ? (
             <div className="empty-state-box" style={{ padding: '40px 16px' }}>
-              لا توجد أبقار مسجلة لعرض مؤشراتها الحيوية بعد.
+              {tr('لا توجد أبقار مسجلة لعرض مؤشراتها الحيوية بعد.', 'Aucune vache enregistrée pour afficher les courbes.')}
             </div>
           ) : (
           <div style={{ position: 'relative', height: '220px', width: '100%', marginTop: '10px' }}>
@@ -197,11 +199,11 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
           <div style={{ display: 'flex', gap: '24px', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-card)', fontSize: '13px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ width: '12px', height: '12px', background: '#10b981', borderRadius: '3px' }}></span>
-              <span>متوسط مؤشر الحركة ({avgAct} نقطة)</span>
+              <span>{tr(`متوسط مؤشر الحركة (${avgAct} نقطة)`, `Activité moyenne (${avgAct} pts)`)}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ width: '12px', height: '12px', background: '#06b6d4', borderRadius: '3px' }}></span>
-              <span>معدل حرارة القطيع ({avgTemp}°C)</span>
+              <span>{tr(`معدل حرارة القطيع (${avgTemp}°C)`, `Température moy. (${avgTemp}°C)`)}</span>
             </div>
           </div>
         </div>
@@ -211,7 +213,7 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
           {/* THI Comfort Index */}
           <div className="glass-card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '700' }}>مؤشر الإجهاد الحراري (THI)</h3>
+              <h3 style={{ fontSize: '16px', fontWeight: '700' }}>{tr('مؤشر الإجهاد الحراري (THI)', 'Indice de stress thermique (THI)')}</h3>
               <CloudSun size={20} color="var(--warning)" />
             </div>
 
@@ -222,23 +224,23 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
                   {thiVal} THI
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--warning)', fontWeight: 'bold' }}>
-                  {stats.thiStatus || 'تحذير إجهاد حراري معتدل'}
+                  {stats.thiStatus || tr('تحذير إجهاد حراري معتدل', 'Alerte stress thermique modéré')}
                 </div>
               </div>
             </div>
 
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '12px', lineHeight: '1.6' }}>
               {thiVal >= 72
-                ? 'يوصى بتشغيل مراوح التهوية وتوفير مياه باردة للحفاظ على معدل الإدرار.'
-                : 'الظروف الحرارية في الحظائر ضمن النطاق المستقر حالياً.'}
+                ? tr('يوصى بتشغيل مراوح التهوية وتوفير مياه باردة للحفاظ على معدل الإدرار.', 'Activez la ventilation et l’abreuvement frais pour préserver la lactation.')
+                : tr('الظروف الحرارية في الحظائر ضمن النطاق المستقر حالياً.', 'Les conditions thermiques de l’étable sont actuellement stables.')}
             </p>
           </div>
 
           {/* Urgent Cows Triage */}
           <div className="glass-card" style={{ flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '700' }}>أبقار تستوجب المعاينة الآن</h3>
-              <span className="badge badge-treatment">{criticalCows.length} حالات</span>
+              <h3 style={{ fontSize: '16px', fontWeight: '700' }}>{tr('أبقار تستوجب المعاينة الآن', 'Vaches à examiner maintenant')}</h3>
+              <span className="badge badge-treatment">{criticalCows.length} {tr('حالات', 'cas')}</span>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -247,7 +249,7 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
                   key={cow.id} 
                   role="button"
                   tabIndex={0}
-                  aria-label={`معاينة البقرة ${cow.name} رقم #${cow.tagNumber}`}
+                  aria-label={tr(`معاينة البقرة ${cow.name} رقم #${cow.tagNumber}`, `Examiner la vache ${cow.name} #${cow.tagNumber}`)}
                   onClick={() => onSelectCow(cow)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -286,7 +288,7 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
                     <div>
                       <div style={{ fontSize: '14px', fontWeight: '700' }}>{cow.name}</div>
                       <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                        {cow.status === 'treatment' ? `حمى ${cow.temperature}°C` : `شبق مؤكد ${cow.estrusProbability}%`}
+                        {cow.status === 'treatment' ? tr(`حمى ${cow.temperature}°C`, `Fièvre ${cow.temperature}°C`) : tr(`شبق مؤكد ${cow.estrusProbability}%`, `Chaleurs ${cow.estrusProbability}%`)}
                       </div>
                     </div>
                   </div>

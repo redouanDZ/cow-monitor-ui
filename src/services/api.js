@@ -65,9 +65,14 @@ export async function apiRequest(endpoint, options = {}) {
 
     // معالجة 401 (غير مصرح / انتهاء الجلسة)
     if (res.status === 401) {
-      setAuthToken(null);
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('cowmonitor:unauthorized', { detail: { endpoint } }));
+      // مسارات تُعيد 401 لخطأ في بيانات الإدخال وليس لانتهاء الجلسة (كلمة مرور خاطئة...):
+      // لا نُسقط الجلسة منها، وإلا يُطرد المستخدم من التطبيق عند خطأ في "كلمة المرور الحالية" أثناء تغييرها.
+      const isCredentialCheckEndpoint = /\/auth\/(login|change-password|accept-invitation|reset-password)(\?|$)/.test(endpoint);
+      if (!isCredentialCheckEndpoint) {
+        setAuthToken(null);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cowmonitor:unauthorized', { detail: { endpoint } }));
+        }
       }
       let errBody = null;
       try { errBody = await res.json(); } catch { }

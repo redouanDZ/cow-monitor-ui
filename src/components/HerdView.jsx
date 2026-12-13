@@ -14,9 +14,11 @@ import {
   Clock
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import { useLanguage } from '../context/useLanguage';
 
 export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
   const { hasPermission } = useAuth();
+  const { tr, tStatus, tLastCheck } = useLanguage();
   const canAddCow = hasPermission('add_cow');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -46,47 +48,48 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
   });
 
   const getStatusBadge = (status, label) => {
+    const displayLabel = tStatus(status, label);
     switch (status) {
       case 'lactating': 
         return (
           <span className="badge badge-lactating" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <CheckCircle2 size={13} aria-hidden="true" />
-            <span>{label || 'حلوب نشطة'}</span>
+            <span>{displayLabel}</span>
           </span>
         );
       case 'estrus': 
         return (
           <span className="badge badge-estrus" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <Flame size={13} aria-hidden="true" />
-            <span>{label || 'فترة شبق'}</span>
+            <span>{displayLabel}</span>
           </span>
         );
       case 'treatment': 
         return (
           <span className="badge badge-treatment" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <AlertTriangle size={13} aria-hidden="true" />
-            <span>{label || 'تحت العلاج'}</span>
+            <span>{displayLabel}</span>
           </span>
         );
       case 'dry': 
         return (
           <span className="badge badge-dry" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <PauseCircle size={13} aria-hidden="true" />
-            <span>{label || 'فترة تجفيف'}</span>
+            <span>{displayLabel}</span>
           </span>
         );
       case 'pregnant': 
         return (
           <span className="badge badge-pregnant" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <Heart size={13} aria-hidden="true" />
-            <span>{label || 'عشار مؤكد'}</span>
+            <span>{displayLabel}</span>
           </span>
         );
       default: 
         return (
           <span className="badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <Clock size={13} aria-hidden="true" />
-            <span>{label}</span>
+            <span>{displayLabel}</span>
           </span>
         );
     }
@@ -97,9 +100,9 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
       {/* Header and Controls */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>إدارة قطيع الأبقار ومتابعة الحساسات</h2>
+          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>{tr('إدارة قطيع الأبقار ومتابعة الحساسات', 'Gestion du troupeau et des capteurs')}</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            إجمالي الأبقار في هذا العرض: {filteredCows.length} بقرة مقترنة بأطواق التتبع
+            {tr(`إجمالي الأبقار في هذا العرض: ${filteredCows.length} بقرة مقترنة بأطواق التتبع`, `Total affiché : ${filteredCows.length} vache(s) équipée(s) de colliers`)}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
@@ -107,11 +110,11 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
             <button 
               onClick={onAddCowClick} 
               className="action-btn action-btn-primary"
-              aria-label="تسجيل بقرة جديدة وتعيين طوق"
+              aria-label={tr('تسجيل بقرة جديدة وتعيين طوق', 'Ajouter une vache et associer un collier')}
               style={{ minHeight: '44px' }}
             >
               <Plus size={16} />
-              <span>تسجيل بقرة جديدة وتعيين طوق</span>
+              <span>{tr('تسجيل بقرة جديدة وتعيين طوق', 'Ajouter vache & collier')}</span>
             </button>
           )}
         </div>
@@ -123,22 +126,22 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1', flexWrap: 'wrap', minWidth: 0 }}>
             <div style={{ position: 'relative', width: '100%', maxWidth: '360px' }}>
               <label htmlFor="herd-search-input" className="sr-only">
-                بحث برقم القرط، الاسم، أو معرف الطوق
+                {tr('بحث برقم القرط، الاسم، أو معرف الطوق', 'Rechercher par boucle, nom ou ID collier')}
               </label>
               <input
                 id="herd-search-input"
                 type="text"
-                placeholder="بحث برقم القرط، الاسم، أو معرف الطوق..."
+                placeholder={tr('بحث برقم القرط، الاسم، أو معرف الطوق...', 'Rechercher boucle, nom ou collier...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ width: '100%', paddingRight: '40px' }}
+                style={{ width: '100%', paddingInlineStart: '40px' }}
               />
-              <Search size={18} aria-hidden="true" style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)' }} />
+              <Search size={18} aria-hidden="true" style={{ position: 'absolute', insetInlineStart: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)' }} />
             </div>
 
             <div>
               <label htmlFor="herd-status-select" className="sr-only">
-                تصفية حسب الحالة الصحية
+                {tr('تصفية حسب الحالة الصحية', 'Filtrer par statut sanitaire')}
               </label>
               <select 
                 id="herd-status-select"
@@ -146,18 +149,18 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                 onChange={(e) => setSelectedStatus(e.target.value)}
                 style={{ minWidth: '150px' }}
               >
-                <option value="all">جميع الحالات الصحية</option>
-                <option value="lactating">حلوب نشطة</option>
-                <option value="estrus">فترة شبق (تلقيح)</option>
-                <option value="treatment">تحت العلاج (مريضة)</option>
-                <option value="pregnant">عشار (حامل)</option>
-                <option value="dry">فترة تجفيف</option>
+                <option value="all">{tr('جميع الحالات الصحية', 'Tous les statuts')}</option>
+                <option value="lactating">{tr('حلوب نشطة', 'En lactation')}</option>
+                <option value="estrus">{tr('فترة شبق (تلقيح)', 'En chaleurs (IA)')}</option>
+                <option value="treatment">{tr('تحت العلاج (مريضة)', 'Sous traitement')}</option>
+                <option value="pregnant">{tr('عشار (حامل)', 'Gestante')}</option>
+                <option value="dry">{tr('فترة تجفيف', 'Tarissement')}</option>
               </select>
             </div>
 
             <div>
               <label htmlFor="herd-group-select" className="sr-only">
-                تصفية حسب الحظيرة والمجموعة
+                {tr('تصفية حسب الحظيرة والمجموعة', 'Filtrer par lot')}
               </label>
               <select 
                 id="herd-group-select"
@@ -165,7 +168,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                 onChange={(e) => setSelectedGroup(e.target.value)}
                 style={{ minWidth: '160px' }}
               >
-                <option value="all">جميع الحظائر والمجموعات</option>
+                <option value="all">{tr('جميع الحظائر والمجموعات', 'Tous les lots')}</option>
                 {groupOptions.map(g => (
                   <option key={g} value={g}>{g}</option>
                 ))}
@@ -177,7 +180,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
             <button 
               onClick={() => setViewMode('grid')} 
               className={`action-btn ${viewMode === 'grid' ? 'action-btn-primary' : ''}`}
-              aria-label="عرض شبكي للأبقار"
+              aria-label={tr('عرض شبكي للأبقار', 'Vue grille')}
               aria-pressed={viewMode === 'grid'}
               style={{ padding: '8px 12px', minHeight: '44px', minWidth: '44px' }}
             >
@@ -186,7 +189,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
             <button 
               onClick={() => setViewMode('table')} 
               className={`action-btn ${viewMode === 'table' ? 'action-btn-primary' : ''}`}
-              aria-label="عرض جدولي للأبقار"
+              aria-label={tr('عرض جدولي للأبقار', 'Vue tableau')}
               aria-pressed={viewMode === 'table'}
               style={{ padding: '8px 12px', minHeight: '44px', minWidth: '44px' }}
             >
@@ -204,7 +207,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
               key={cow.id} 
               role="button"
               tabIndex={0}
-              aria-label={`عرض التفاصيل السريرية للبقرة ${cow.name} رقم #${cow.tagNumber}`}
+              aria-label={tr(`عرض التفاصيل السريرية للبقرة ${cow.name} رقم #${cow.tagNumber}`, `Voir fiche clinique de ${cow.name} #${cow.tagNumber}`)}
               className="glass-card"
               onClick={() => onSelectCow(cow)}
               onKeyDown={(e) => {
@@ -254,21 +257,21 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
               {/* Live Sensor Metrics */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', textAlign: 'center' }}>
                 <div className="sensor-metric-pill">
-                  <div className="sensor-metric-title">الحرارة</div>
+                  <div className="sensor-metric-title">{tr('الحرارة', 'Temp. corps')}</div>
                   <div style={{ fontSize: '16px', fontWeight: 'bold', fontFamily: 'var(--font-latin)', color: cow.temperature > 39.3 ? 'var(--critical)' : 'inherit' }}>
                     {cow.temperature}°C
                   </div>
                 </div>
 
                 <div className="sensor-metric-pill">
-                  <div className="sensor-metric-title">الحركة</div>
+                  <div className="sensor-metric-title">{tr('الحركة', 'Activité')}</div>
                   <div style={{ fontSize: '16px', fontWeight: 'bold', fontFamily: 'var(--font-latin)', color: cow.activityIndex >= 200 ? 'var(--warning)' : cow.activityIndex <= 60 ? 'var(--critical)' : 'inherit' }}>
-                    {cow.activityIndex ?? '—'} <span style={{ fontSize: '11px', fontWeight: 'normal' }}>نقطة</span>
+                    {cow.activityIndex ?? '—'} <span style={{ fontSize: '11px', fontWeight: 'normal' }}>{tr('نقطة', 'pts')}</span>
                   </div>
                 </div>
 
                 <div className="sensor-metric-pill">
-                  <div className="sensor-metric-title">الحليب</div>
+                  <div className="sensor-metric-title">{tr('الحليب', 'Lait')}</div>
                   <div style={{ fontSize: '16px', fontWeight: 'bold', fontFamily: 'var(--font-latin)' }}>
                     {cow.dailyMilkYield} <span style={{ fontSize: '11px', fontWeight: 'normal' }}>L</span>
                   </div>
@@ -277,9 +280,9 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
 
               {/* Card Footer */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '10px', borderTop: '1px solid var(--border-card)', fontSize: '12px' }}>
-                <span style={{ color: 'var(--text-dim)' }}>آخر بث: {cow.lastCheck}</span>
+                <span style={{ color: 'var(--text-dim)' }}>{tr('آخر بث:', 'Dernière mesure :')} {tLastCheck(cow.lastCheck)}</span>
                 <span style={{ color: 'var(--primary)', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '2px' }}>
-                  عرض الملف 360° <ChevronLeft size={14} />
+                  {tr('عرض الملف 360°', 'Fiche 360°')} <ChevronLeft size={14} />
                 </span>
               </div>
             </div>
@@ -291,44 +294,44 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
           <table className="custom-table responsive-table">
             <thead>
               <tr>
-                <th>رقم القرط</th>
-                <th>اسم البقرة</th>
-                <th>السلالة</th>
-                <th>الحظيرة</th>
-                <th>الحالة</th>
-                <th>درجة الحرارة</th>
-                <th>مؤشر الحركة</th>
-                <th>إنتاج الحليب</th>
-                <th>طوق ESP32</th>
-                <th>البطارية</th>
-                <th>إجراءات</th>
+                <th>{tr('رقم القرط', 'Boucle')}</th>
+                <th>{tr('اسم البقرة', 'Nom')}</th>
+                <th>{tr('السلالة', 'Race')}</th>
+                <th>{tr('الحظيرة', 'Lot')}</th>
+                <th>{tr('الحالة', 'Statut')}</th>
+                <th>{tr('درجة الحرارة', 'Température')}</th>
+                <th>{tr('مؤشر الحركة', 'Activité')}</th>
+                <th>{tr('إنتاج الحليب', 'Lait')}</th>
+                <th>{tr('طوق ESP32', 'Collier ESP32')}</th>
+                <th>{tr('البطارية', 'Batterie')}</th>
+                <th>{tr('إجراءات', 'Actions')}</th>
               </tr>
             </thead>
             <tbody>
               {filteredCows.map(cow => (
                 <tr key={cow.id}>
-                  <td data-label="رقم القرط" style={{ fontWeight: 'bold', fontFamily: 'var(--font-latin)' }}>#{cow.tagNumber}</td>
-                  <td data-label="اسم البقرة" style={{ fontWeight: 'bold' }}>{cow.name}</td>
-                  <td data-label="السلالة" style={{ color: 'var(--text-muted)' }}>{cow.breed}</td>
-                  <td data-label="الحظيرة">{cow.group}</td>
-                  <td data-label="الحالة">{getStatusBadge(cow.status, cow.statusLabel)}</td>
-                  <td data-label="درجة الحرارة" style={{ fontWeight: 'bold', color: cow.temperature > 39.3 ? 'var(--critical)' : 'inherit' }}>
+                  <td data-label={tr('رقم القرط', 'Boucle')} style={{ fontWeight: 'bold', fontFamily: 'var(--font-latin)' }}>#{cow.tagNumber}</td>
+                  <td data-label={tr('اسم البقرة', 'Nom')} style={{ fontWeight: 'bold' }}>{cow.name}</td>
+                  <td data-label={tr('السلالة', 'Race')} style={{ color: 'var(--text-muted)' }}>{cow.breed}</td>
+                  <td data-label={tr('الحظيرة', 'Lot')}>{cow.group}</td>
+                  <td data-label={tr('الحالة', 'Statut')}>{getStatusBadge(cow.status, cow.statusLabel)}</td>
+                  <td data-label={tr('درجة الحرارة', 'Température')} style={{ fontWeight: 'bold', color: cow.temperature > 39.3 ? 'var(--critical)' : 'inherit' }}>
                     {cow.temperature}°C
                   </td>
-                  <td data-label="مؤشر الحركة" style={{ fontWeight: 'bold', color: cow.activityIndex >= 200 ? 'var(--warning)' : cow.activityIndex <= 60 ? 'var(--critical)' : 'inherit' }}>
-                    {cow.activityIndex ?? '—'} نقطة
+                  <td data-label={tr('مؤشر الحركة', 'Activité')} style={{ fontWeight: 'bold', color: cow.activityIndex >= 200 ? 'var(--warning)' : cow.activityIndex <= 60 ? 'var(--critical)' : 'inherit' }}>
+                    {cow.activityIndex ?? '—'} {tr('نقطة', 'pts')}
                   </td>
-                  <td data-label="إنتاج الحليب" style={{ fontWeight: 'bold' }}>{cow.dailyMilkYield} L</td>
-                  <td data-label="طوق ESP32" style={{ fontFamily: 'var(--font-latin)', color: 'var(--cyan)' }}>{cow.deviceId}</td>
-                  <td data-label="البطارية" style={{ color: cow.collarBattery < 20 ? 'var(--warning)' : 'inherit' }}>{cow.collarBattery}%</td>
-                  <td data-label="إجراءات">
+                  <td data-label={tr('إنتاج الحليب', 'Lait')} style={{ fontWeight: 'bold' }}>{cow.dailyMilkYield} L</td>
+                  <td data-label={tr('طوق ESP32', 'Collier ESP32')} style={{ fontFamily: 'var(--font-latin)', color: 'var(--cyan)' }}>{cow.deviceId}</td>
+                  <td data-label={tr('البطارية', 'Batterie')} style={{ color: cow.collarBattery < 20 ? 'var(--warning)' : 'inherit' }}>{cow.collarBattery}%</td>
+                  <td data-label={tr('إجراءات', 'Actions')}>
                     <button 
                       onClick={() => onSelectCow(cow)} 
                       className="action-btn"
-                      aria-label={`عرض تفاصيل البقرة #${cow.tagNumber}`}
+                      aria-label={tr(`عرض تفاصيل البقرة #${cow.tagNumber}`, `Détails vache #${cow.tagNumber}`)}
                       style={{ padding: '8px 14px', fontSize: '13px', minHeight: '44px' }}
                     >
-                      التفاصيل
+                      {tr('التفاصيل', 'Détails')}
                     </button>
                   </td>
                 </tr>

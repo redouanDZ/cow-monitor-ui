@@ -10,8 +10,10 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { api } from '../services/api';
+import { useLanguage } from '../context/useLanguage';
 
 export default function AlertQualityView() {
+  const { dir, tr } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState(null);
   const [error, setError] = useState(null);
@@ -39,12 +41,12 @@ export default function AlertQualityView() {
             setMetrics(res);
             setError(null);
           } else {
-            setError('تعذر تحميل مقاييس الجودة من الخادم');
+            setError(tr('تعذر تحميل مقاييس الجودة من الخادم', 'Impossible de charger les métriques qualité'));
           }
         }
       } catch (err) {
         if (!ignore) {
-          setError(err.message || 'حدث خطأ أثناء جلب مؤشرات الجودة');
+          setError(err.message || tr('حدث خطأ أثناء جلب مؤشرات الجودة', 'Erreur lors du chargement des métriques'));
         }
       } finally {
         if (!ignore) {
@@ -57,7 +59,7 @@ export default function AlertQualityView() {
     return () => {
       ignore = true;
     };
-  }, [timeRange, refreshTrigger]);
+  }, [timeRange, refreshTrigger, tr]);
 
   const handleRefresh = () => {
     setLoading(true);
@@ -67,7 +69,7 @@ export default function AlertQualityView() {
   const handleExportCsv = async () => {
     const res = await api.exportDatasetCsv();
     if (!res?.success) {
-      setError(res?.error || 'تعذر تصدير حزمة البيانات CSV');
+      setError(res?.error || tr('تعذر تصدير حزمة البيانات CSV', 'Impossible d’exporter le CSV'));
     }
   };
 
@@ -83,18 +85,18 @@ export default function AlertQualityView() {
 
   const getTypeLabel = (type) => {
     switch (type) {
-      case 'fever': return 'تنبيهات الحمى والعدوى';
-      case 'estrus': return 'كشف الشبق والشياع';
-      case 'mastitis': return 'التهاب الضرع المجهري';
-      case 'lameness': return 'رصد اضطرابات الحوافر والعرج';
-      case 'calving': return 'إنذار اقتراب الولادة';
-      case 'battery': return 'تنبيهات بطاريات الأطواق';
+      case 'fever': return tr('تنبيهات الحمى والعدوى', 'Alertes Fièvre & Infection');
+      case 'estrus': return tr('كشف الشبق والشياع', 'Détection des Chaleurs');
+      case 'mastitis': return tr('التهاب الضرع المجهري', 'Mammite subclinique');
+      case 'lameness': return tr('رصد اضطرابات الحوافر والعرج', 'Détection Boiterie');
+      case 'calving': return tr('إنذار اقتراب الولادة', 'Alerte Vêlage');
+      case 'battery': return tr('تنبيهات بطاريات الأطواق', 'Batterie des colliers');
       default: return type;
     }
   };
 
   return (
-    <div className="content-body" style={{ direction: 'rtl', padding: '24px 16px', maxWidth: '1200px', margin: '0 auto' }}>
+    <div className="content-body" style={{ direction: dir, padding: '24px 16px', maxWidth: '1200px', margin: '0 auto' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
         <div>
@@ -114,10 +116,10 @@ export default function AlertQualityView() {
             </div>
             <div>
               <h2 style={{ fontSize: '22px', fontWeight: '800', color: 'var(--text-main)' }}>
-                جودة وكفاءة التنبيهات (Ground Truth & Accuracy)
+                {tr('جودة وكفاءة التنبيهات (Ground Truth & Accuracy)', 'Qualité & Précision des Alertes (Ground Truth)')}
               </h2>
               <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '2px' }}>
-                المقاييس الإحصائية المعتمدة سريرياً مع فواصل ثقة Wilson 95% وحماية من التضليل الإحصائي (n &lt; 20)
+                {tr('المقاييس الإحصائية المعتمدة سريرياً مع فواصل ثقة Wilson 95% وحماية من التضليل الإحصائي (n < 20)', 'Métriques cliniques avec intervalles de confiance Wilson 95% (seuil min. n ≥ 20)')}
               </p>
             </div>
           </div>
@@ -128,52 +130,52 @@ export default function AlertQualityView() {
           <div className="filter-pill-group">
             <button
               onClick={() => { setLoading(true); setTimeRange('7d'); }}
-              aria-label="عرض آخر 7 أيام"
+              aria-label={tr('عرض آخر 7 أيام', '7 derniers jours')}
               className={`filter-pill-btn ${timeRange === '7d' ? 'active' : ''}`}
             >
-              7 أيام
+              {tr('7 أيام', '7 jours')}
             </button>
             <button
               onClick={() => { setLoading(true); setTimeRange('30d'); }}
-              aria-label="عرض آخر 30 يوماً"
+              aria-label={tr('عرض آخر 30 يوماً', '30 derniers jours')}
               className={`filter-pill-btn ${timeRange === '30d' ? 'active' : ''}`}
             >
-              30 يوماً
+              {tr('30 يوماً', '30 jours')}
             </button>
             <button
               onClick={() => { setLoading(true); setTimeRange('90d'); }}
-              aria-label="عرض آخر 90 يوماً"
+              aria-label={tr('عرض آخر 90 يوماً', '90 derniers jours')}
               className={`filter-pill-btn ${timeRange === '90d' ? 'active' : ''}`}
             >
-              90 يوماً
+              {tr('90 يوماً', '90 jours')}
             </button>
           </div>
 
           <button
             onClick={handleRefresh}
             className="action-btn"
-            aria-label="تحديث المؤشرات"
+            aria-label={tr('تحديث المؤشرات', 'Actualiser')}
             style={{ minHeight: '44px', padding: '10px 16px' }}
           >
             <RefreshCw size={16} />
-            <span>تحديث</span>
+            <span>{tr('تحديث', 'Actualiser')}</span>
           </button>
 
           <button
             onClick={handleExportCsv}
             className="action-btn action-btn-primary"
-            aria-label="تصدير حزمة البيانات CSV"
+            aria-label={tr('تصدير حزمة البيانات CSV', 'Exporter CSV')}
             style={{ minHeight: '44px', padding: '10px 18px', background: '#0284c7', borderColor: '#0369a1' }}
           >
             <Download size={18} />
-            <span>تصدير حزمة التدريب (CSV)</span>
+            <span>{tr('تصدير حزمة التدريب (CSV)', 'Exporter le dataset (CSV)')}</span>
           </button>
         </div>
       </div>
 
       {loading && !metrics && (
         <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>
-          جاري احتساب المقاييس الإحصائية من سجلات المراجعات...
+          {tr('جاري احتساب المقاييس الإحصائية من سجلات المراجعات...', 'Calcul des statistiques à partir des évaluations...')}
         </div>
       )}
 
@@ -187,69 +189,69 @@ export default function AlertQualityView() {
         <>
           {/* Top Overview Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px', marginBottom: '24px' }}>
-            <div className="glass-card" style={{ padding: '18px', borderRight: '4px solid var(--primary)' }}>
-              <div className="stat-metric-title">إجمالي التنبيهات المسجلة</div>
+            <div className="glass-card" style={{ padding: '18px', borderInlineStart: '4px solid var(--primary)' }}>
+              <div className="stat-metric-title">{tr('إجمالي التنبيهات المسجلة', 'Total des alertes')}</div>
               <div className="stat-val-main">
                 {metrics.summary?.totalAlerts ?? 0}
               </div>
               <div className="stat-metric-sub">
-                تمت مراجعة {metrics.summary?.reviewedAlerts ?? 0} | بانتظار {metrics.summary?.unreviewedAlerts ?? 0}
+                {tr(`تمت مراجعة ${metrics.summary?.reviewedAlerts ?? 0} | بانتظار ${metrics.summary?.unreviewedAlerts ?? 0}`, `Vérifiées : ${metrics.summary?.reviewedAlerts ?? 0} | En attente : ${metrics.summary?.unreviewedAlerts ?? 0}`)}
               </div>
             </div>
 
-            <div className="glass-card" style={{ padding: '18px', borderRight: '4px solid #10b981' }}>
-              <div className="stat-metric-title">الدقة الإجمالية (Precision)</div>
+            <div className="glass-card" style={{ padding: '18px', borderInlineStart: '4px solid #10b981' }}>
+              <div className="stat-metric-title">{tr('الدقة الإجمالية (Precision)', 'Précision globale (Precision)')}</div>
               {metrics.summary?.overallPrecision?.hasSufficientData ? (
                 <>
                   <div className="stat-val-green">
                     {metrics.summary.overallPrecision.value}%
                   </div>
                   <div className="stat-metric-sub">
-                    فاصل الثقة 95%: {metrics.summary.overallPrecision.wilson?.formatted}
+                    {tr('فاصل الثقة 95%:', 'IC 95% :')} {metrics.summary.overallPrecision.wilson?.formatted}
                   </div>
                 </>
               ) : (
                 <>
                   <div className="stat-sample-warning">
-                    قيد القياس
+                    {tr('قيد القياس', 'En cours')}
                   </div>
                   <div className="stat-sample-sub">
-                    حجم العينة الحالي (n = {metrics.summary?.overallPrecision?.n}) أقل من الحد الأدنى الموثوق (20)
+                    {tr(`حجم العينة الحالي (n = ${metrics.summary?.overallPrecision?.n}) أقل من الحد الأدنى الموثوق (20)`, `Échantillon (n = ${metrics.summary?.overallPrecision?.n}) < 20`)}
                   </div>
                 </>
               )}
             </div>
 
-            <div className="glass-card" style={{ padding: '18px', borderRight: '4px solid #06b6d4' }}>
-              <div className="stat-metric-title">الحساسية الإجمالية (Sensitivity)</div>
+            <div className="glass-card" style={{ padding: '18px', borderInlineStart: '4px solid #06b6d4' }}>
+              <div className="stat-metric-title">{tr('الحساسية الإجمالية (Sensitivity)', 'Sensibilité globale (Recall)')}</div>
               {metrics.summary?.overallSensitivity?.hasSufficientData ? (
                 <>
                   <div className="stat-val-cyan">
                     {metrics.summary.overallSensitivity.value}%
                   </div>
                   <div className="stat-metric-sub">
-                    فاصل الثقة 95%: {metrics.summary.overallSensitivity.wilson?.formatted}
+                    {tr('فاصل الثقة 95%:', 'IC 95% :')} {metrics.summary.overallSensitivity.wilson?.formatted}
                   </div>
                 </>
               ) : (
                 <>
                   <div className="stat-sample-warning">
-                    قيد القياس
+                    {tr('قيد القياس', 'En cours')}
                   </div>
                   <div className="stat-sample-sub">
-                    حجم العينة الحالي (n = {metrics.summary?.overallSensitivity?.n}) غير كافٍ لتقدير موثوق
+                    {tr(`حجم العينة الحالي (n = ${metrics.summary?.overallSensitivity?.n}) غير كافٍ لتقدير موثوق`, `Échantillon (n = ${metrics.summary?.overallSensitivity?.n}) insuffisant`)}
                   </div>
                 </>
               )}
             </div>
 
-            <div className="glass-card" style={{ padding: '18px', borderRight: '4px solid #8b5cf6' }}>
-              <div className="stat-metric-title">وسيط سرعة استجابة الطبيب</div>
+            <div className="glass-card" style={{ padding: '18px', borderInlineStart: '4px solid #8b5cf6' }}>
+              <div className="stat-metric-title">{tr('وسيط سرعة استجابة الطبيب', 'Temps médian de réponse')}</div>
               <div style={{ fontSize: '28px', fontWeight: '900', marginTop: '6px', color: '#7c3aed' }}>
-                {metrics.summary?.medianResponseMinutes != null ? `${metrics.summary.medianResponseMinutes} د` : '—'}
+                {metrics.summary?.medianResponseMinutes != null ? `${metrics.summary.medianResponseMinutes} ${tr('د', 'min')}` : '—'}
               </div>
               <div className="stat-metric-sub">
-                الزمن بين إطلاق التنبيه والمراجعة السريرية
+                {tr('الزمن بين إطلاق التنبيه والمراجعة السريرية', 'Délai entre alerte et évaluation clinique')}
               </div>
             </div>
           </div>
@@ -260,10 +262,10 @@ export default function AlertQualityView() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
                 <div>
                   <h3 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-main)' }}>
-                    مقارنة إصدارات القواعد والوضع الصامت (Rule Versions & Shadow Mode)
+                    {tr('مقارنة إصدارات القواعد والوضع الصامت (Rule Versions & Shadow Mode)', 'Comparaison des règles & Mode Shadow')}
                   </h3>
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    مقارنة دقة قواعد الإنتاج الفعلي مقابل القواعد التجريبية التي تعمل بالخفاء دون إزعاج المربي
+                    {tr('مقارنة دقة قواعد الإنتاج الفعلي مقابل القواعد التجريبية التي تعمل بالخفاء دون إزعاج المربي', 'Comparaison précision Production vs règles expérimentales en arrière-plan')}
                   </p>
                 </div>
               </div>
@@ -276,7 +278,7 @@ export default function AlertQualityView() {
                     style={{ 
                       padding: '20px', 
                       borderRadius: '14px',
-                      borderRight: rv.isShadow ? '5px solid #a855f7' : '5px solid var(--primary)',
+                      borderInlineStart: rv.isShadow ? '5px solid #a855f7' : '5px solid var(--primary)',
                       background: rv.isShadow ? 'rgba(168, 85, 247, 0.03)' : 'var(--bg-card)'
                     }}
                   >
@@ -295,11 +297,11 @@ export default function AlertQualityView() {
                               border: rv.isShadow ? '1px solid rgba(168,85,247,0.3)' : '1px solid rgba(16,185,129,0.3)'
                             }}
                           >
-                            {rv.isShadow ? 'وضع صامت (Shadow Mode)' : 'إنتاج فعلي (Production)'}
+                            {rv.isShadow ? tr('وضع صامت (Shadow Mode)', 'Mode Shadow') : tr('إنتاج فعلي (Production)', 'Production')}
                           </span>
                         </div>
                         <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', fontFamily: 'var(--font-latin)' }}>
-                          إصدار: {rv.version}
+                          {tr('إصدار:', 'Version :')} {rv.version}
                         </div>
                       </div>
                     </div>
@@ -307,7 +309,7 @@ export default function AlertQualityView() {
                     {/* Precision comparison */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '14px' }}>
                       <div className="stat-mini-box">
-                        <div className="stat-mini-label">الدقة (Precision)</div>
+                        <div className="stat-mini-label">{tr('الدقة (Precision)', 'Précision')}</div>
                         {rv.precision?.hasSufficientData ? (
                           <>
                             <div style={{ fontSize: '20px', fontWeight: '900', color: rv.isShadow ? '#a855f7' : '#059669', marginTop: '4px' }}>
@@ -320,7 +322,7 @@ export default function AlertQualityView() {
                         ) : (
                           <>
                             <div style={{ fontSize: '14px', fontWeight: '800', color: '#d97706', marginTop: '4px' }}>
-                              قيد القياس
+                              {tr('قيد القياس', 'En cours')}
                             </div>
                             <div className="stat-mini-hint">
                               n = {rv.precision?.n} &lt; 20
@@ -330,17 +332,17 @@ export default function AlertQualityView() {
                       </div>
 
                       <div className="stat-mini-box">
-                        <div className="stat-mini-label">إحصاءات المراجعة</div>
+                        <div className="stat-mini-label">{tr('إحصاءات المراجعة', 'Bilan évaluations')}</div>
                         <div style={{ fontSize: '12px', marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                          <span>مؤكد: <strong className="text-success">{rv.tp}</strong></span>
-                          <span>كاذب: <strong className="text-critical">{rv.fp}</strong></span>
-                          <span>غير مؤكد: <strong className="text-warning">{rv.uncertain}</strong></span>
+                          <span>{tr('مؤكد:', 'Confirmé :')} <strong className="text-success">{rv.tp}</strong></span>
+                          <span>{tr('كاذب:', 'Faux :')} <strong className="text-critical">{rv.fp}</strong></span>
+                          <span>{tr('غير مؤكد:', 'Incertain :')} <strong className="text-warning">{rv.uncertain}</strong></span>
                         </div>
                       </div>
                     </div>
 
                     <div style={{ marginTop: '10px', fontSize: '11px', color: 'var(--text-muted)' }}>
-                      إجمالي التنبيهات: <strong>{rv.totalAlerts}</strong> | روجع منها: <strong>{rv.reviewedAlerts}</strong> ({rv.totalAlerts > 0 ? Math.round((rv.reviewedAlerts / rv.totalAlerts) * 100) : 0}%)
+                      {tr('إجمالي التنبيهات:', 'Total :')} <strong>{rv.totalAlerts}</strong> | {tr('روجع منها:', 'Vérifiées :')} <strong>{rv.reviewedAlerts}</strong> ({rv.totalAlerts > 0 ? Math.round((rv.reviewedAlerts / rv.totalAlerts) * 100) : 0}%)
                     </div>
                   </div>
                 ))}
@@ -350,7 +352,7 @@ export default function AlertQualityView() {
 
           {/* Type-by-Type Quality Cards */}
           <h3 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '14px', color: 'var(--text-main)' }}>
-            تحليل الدقة حسب نوع الخوارزمية
+            {tr('تحليل الدقة حسب نوع الخوارزمية', 'Précision par type d’alerte')}
           </h3>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px', marginBottom: '28px' }}>
@@ -368,7 +370,7 @@ export default function AlertQualityView() {
                     </div>
 
                     <span style={{ fontSize: '12px', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.05)', padding: '4px 10px', borderRadius: '12px' }}>
-                      {reviewedAlerts} / {totalAlerts} تمت مراجعتها
+                      {reviewedAlerts} / {totalAlerts} {tr('تمت مراجعتها', 'vérifiées')}
                     </span>
                   </div>
 
@@ -376,7 +378,7 @@ export default function AlertQualityView() {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
                     {/* Precision */}
                     <div className="stat-mini-box">
-                      <div className="stat-mini-label">الدقة (Precision)</div>
+                      <div className="stat-mini-label">{tr('الدقة (Precision)', 'Précision')}</div>
                       {precision?.hasSufficientData ? (
                         <>
                           <div style={{ fontSize: '20px', fontWeight: '900', color: '#10b981', marginTop: '2px' }}>
@@ -389,7 +391,7 @@ export default function AlertQualityView() {
                       ) : (
                         <div style={{ marginTop: '4px' }}>
                           <span style={{ background: '#fef3c7', color: '#92400e', padding: '2px 6px', borderRadius: '4px', fontSize: '11px', fontWeight: '800' }}>
-                            قيد القياس
+                            {tr('قيد القياس', 'En cours')}
                           </span>
                           <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
                             n = {precision?.n} (&lt; 20)
@@ -400,7 +402,7 @@ export default function AlertQualityView() {
 
                     {/* Sensitivity */}
                     <div className="stat-mini-box">
-                      <div className="stat-mini-label">الحساسية (Sensitivity)</div>
+                      <div className="stat-mini-label">{tr('الحساسية (Sensitivity)', 'Sensibilité')}</div>
                       {sensitivity?.hasSufficientData ? (
                         <>
                           <div style={{ fontSize: '20px', fontWeight: '900', color: '#06b6d4', marginTop: '2px' }}>
@@ -413,7 +415,7 @@ export default function AlertQualityView() {
                       ) : (
                         <div style={{ marginTop: '4px' }}>
                           <span style={{ background: '#fef3c7', color: '#92400e', padding: '2px 6px', borderRadius: '4px', fontSize: '11px', fontWeight: '800' }}>
-                            قيد القياس
+                            {tr('قيد القياس', 'En cours')}
                           </span>
                           <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
                             n = {sensitivity?.n} (&lt; 20)
@@ -425,29 +427,29 @@ export default function AlertQualityView() {
 
                   {/* Ground Truth Breakdown */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '8px 12px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', marginBottom: '10px' }}>
-                    <span style={{ color: '#10b981' }}>✓ مؤكد (TP): <strong>{tp}</strong></span>
-                    <span style={{ color: '#ef4444' }}>✗ كاذب (FP): <strong>{fp}</strong></span>
-                    <span style={{ color: '#f59e0b' }}>؟ غير متأكد: <strong>{uncertain}</strong></span>
-                    <span style={{ color: '#a855f7' }}>⚠️ حالات فائتة (FN): <strong>{fn}</strong></span>
+                    <span style={{ color: '#10b981' }}>{tr('✓ مؤكد (TP):', '✓ VP :')} <strong>{tp}</strong></span>
+                    <span style={{ color: '#ef4444' }}>{tr('✗ كاذب (FP):', '✗ FP :')} <strong>{fp}</strong></span>
+                    <span style={{ color: '#f59e0b' }}>{tr('؟ غير متأكد:', '? Inc. :')} <strong>{uncertain}</strong></span>
+                    <span style={{ color: '#a855f7' }}>{tr('⚠️ حالات فائتة (FN):', '⚠️ FN :')} <strong>{fn}</strong></span>
                   </div>
 
                   {/* Secondary Metrics */}
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <div>
-                      • معدل الإنذارات الكاذبة: <strong style={{ color: 'var(--text-main)' }}>{falseAlertsPerCowPerWeek}</strong> تنبيه / بقرة / أسبوع
+                      • {tr('معدل الإنذارات الكاذبة:', 'Taux fausses alertes :')} <strong style={{ color: 'var(--text-main)' }}>{falseAlertsPerCowPerWeek}</strong> {tr('تنبيه / بقرة / أسبوع', 'alerte / vache / sem.')}
                     </div>
                     {medianResponseMinutes != null && (
                       <div>
-                        • وسيط زمن استجابة الطبيب: <strong style={{ color: 'var(--text-main)' }}>{medianResponseMinutes}</strong> دقيقة
+                        • {tr('وسيط زمن استجابة الطبيب:', 'Délai médian :')} <strong style={{ color: 'var(--text-main)' }}>{medianResponseMinutes}</strong> {tr('دقيقة', 'min')}
                       </div>
                     )}
                     {estrusConception && (
                       <div style={{ marginTop: '4px', padding: '8px', background: 'rgba(245,158,11,0.08)', borderRadius: '6px', border: '1px solid rgba(245,158,11,0.2)' }}>
-                        <strong>نسبة الحمل عند التلقيح بعد تنبيه النظام: </strong>
+                        <strong>{tr('نسبة الحمل عند التلقيح بعد تنبيه النظام: ', 'Taux de conception post-alerte : ')}</strong>
                         {estrusConception.hasSufficientData ? (
                           <span style={{ color: '#d97706', fontWeight: '800' }}>{estrusConception.wilson?.proportion}% (n={estrusConception.sampleSize})</span>
                         ) : (
-                          <span style={{ color: '#d97706', fontWeight: '700' }}>قيد القياس (n={estrusConception.sampleSize} &lt; 20)</span>
+                          <span style={{ color: '#d97706', fontWeight: '700' }}>{tr('قيد القياس', 'En cours')} (n={estrusConception.sampleSize} &lt; 20)</span>
                         )}
                       </div>
                     )}
@@ -462,7 +464,7 @@ export default function AlertQualityView() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
               <TrendingUp size={22} color="var(--primary)" />
               <h3 style={{ fontSize: '17px', fontWeight: '800' }}>
-                رسم بياني زمني لتطور دقة التنبيهات أسبوعياً (آخر 6 أسابيع)
+                {tr('رسم بياني زمني لتطور دقة التنبيهات أسبوعياً (آخر 6 أسابيع)', 'Évolution hebdomadaire de la précision (6 dernières semaines)')}
               </h3>
             </div>
 

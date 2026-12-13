@@ -2,9 +2,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Plus, AlertCircle, Loader2, CheckCircle2, Copy, Check } from 'lucide-react';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { useAuth } from '../context/useAuth';
+import { useLanguage } from '../context/useLanguage';
 
 export default function AddCowModal({ onClose, onAddCow }) {
   const { hasPermission } = useAuth();
+  const { lang, dir, tr } = useLanguage();
   const canPairCollar = hasPermission('pair_collar');
 
   const modalRef = useRef(null);
@@ -37,7 +39,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
         setCopiedField((prev) => (prev === field ? '' : prev));
       }, 1800);
     } catch {
-      setErrorMsg('تعذر النسخ التلقائي، يرجى النسخ يدوياً');
+      setErrorMsg(tr('تعذر النسخ التلقائي، يرجى النسخ يدوياً', 'Copie automatique impossible, copiez manuellement'));
     }
   };
 
@@ -48,19 +50,19 @@ export default function AddCowModal({ onClose, onAddCow }) {
     const cleanDev = deviceId.trim();
 
     if (!cleanTag || !cleanName) {
-      setErrorMsg('رقم القرط واسم البقرة مطلوبان');
+      setErrorMsg(tr('رقم القرط واسم البقرة مطلوبان', 'Le numéro de boucle et le nom sont requis'));
       return;
     }
     if (!/^[A-Za-z0-9_-]{1,20}$/.test(cleanTag)) {
-      setErrorMsg('رقم القرط يجب أن يحتوي على أحرف إنجليزية أو أرقام فقط (1 إلى 20 محرفاً)');
+      setErrorMsg(tr('رقم القرط يجب أن يحتوي على أحرف إنجليزية أو أرقام فقط (1 إلى 20 محرفاً)', 'Le numéro de boucle doit contenir 1 à 20 caractères alphanumériques'));
       return;
     }
     if (cleanName.length > 50) {
-      setErrorMsg('اسم البقرة يجب ألا يتجاوز 50 حرفاً');
+      setErrorMsg(tr('اسم البقرة يجب ألا يتجاوز 50 حرفاً', 'Le nom ne doit pas dépasser 50 caractères'));
       return;
     }
     if (cleanDev && !/^[A-Za-z0-9_-]{3,30}$/.test(cleanDev)) {
-      setErrorMsg('معرّف الطوق غير صالح (3 إلى 30 محرفاً إنجليزياً أو رقماً أو - أو _)');
+      setErrorMsg(tr('معرّف الطوق غير صالح (3 إلى 30 محرفاً إنجليزياً أو رقماً أو - أو _)', 'Identifiant collier invalide (3 à 30 caractères alphanumériques, - ou _)'));
       return;
     }
 
@@ -89,10 +91,10 @@ export default function AddCowModal({ onClose, onAddCow }) {
           onClose();
         }
       } else {
-        setErrorMsg(result?.error || 'حدث خطأ أثناء تسجيل البقرة في الخادم');
+        setErrorMsg(result?.error || tr('حدث خطأ أثناء تسجيل البقرة في الخادم', 'Erreur lors de l’enregistrement sur le serveur'));
       }
     } catch (err) {
-      setErrorMsg(err.message || 'تعذر إتمام عملية التسجيل');
+      setErrorMsg(err.message || tr('تعذر إتمام عملية التسجيل', 'Échec de l’enregistrement'));
     } finally {
       setIsSubmitting(false);
     }
@@ -107,17 +109,19 @@ export default function AddCowModal({ onClose, onAddCow }) {
         aria-labelledby="add-cow-title"
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '520px', direction: 'rtl' }}
+        style={{ maxWidth: '520px', direction: dir }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <h3 id="add-cow-title" style={{ fontSize: '18px', fontWeight: '800', margin: 0 }}>
-            {createdCredentials ? 'تم تسجيل البقرة وربط طوق ESP32' : 'تسجيل بقرة جديدة وتعيين طوق ESP32'}
+            {createdCredentials
+              ? tr('تم تسجيل البقرة وربط طوق ESP32', 'Vache enregistrée et collier ESP32 associé')
+              : tr('تسجيل بقرة جديدة وتعيين طوق ESP32', 'Nouvelle vache & collier ESP32')}
           </h3>
           <button
             type="button"
             onClick={onClose}
             className="action-btn"
-            aria-label="إغلاق النافذة"
+            aria-label={tr('إغلاق النافذة', 'Fermer')}
             style={{ minHeight: '44px', minWidth: '44px', padding: '10px' }}
           >
             <X size={18} />
@@ -157,7 +161,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
               fontWeight: '700'
             }}>
               <CheckCircle2 size={20} style={{ flexShrink: 0 }} />
-              <span>تمت إضافة البقرة #{createdCredentials.tagNumber} ({createdCredentials.name}) وتوليد بيانات الطوق.</span>
+              <span>{tr(`تمت إضافة البقرة #${createdCredentials.tagNumber} (${createdCredentials.name}) وتوليد بيانات الطوق.`, `Vache #${createdCredentials.tagNumber} (${createdCredentials.name}) ajoutée avec identifiants générés.`)}</span>
             </div>
 
             <div style={{
@@ -184,7 +188,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
                     style={{ minHeight: '36px', padding: '6px 10px' }}
                   >
                     {copiedField === 'deviceId' ? <Check size={14} color="var(--primary)" /> : <Copy size={14} />}
-                    <span>{copiedField === 'deviceId' ? 'تم النسخ' : 'نسخ'}</span>
+                    <span>{copiedField === 'deviceId' ? tr('تم النسخ', 'Copié') : tr('نسخ', 'Copier')}</span>
                   </button>
                 </div>
               </div>
@@ -214,7 +218,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
                       style={{ minHeight: '36px', padding: '6px 10px', flexShrink: 0 }}
                     >
                       {copiedField === 'secretKey' ? <Check size={14} color="var(--primary)" /> : <Copy size={14} />}
-                      <span>{copiedField === 'secretKey' ? 'تم النسخ' : 'نسخ'}</span>
+                      <span>{copiedField === 'secretKey' ? tr('تم النسخ', 'Copié') : tr('نسخ', 'Copier')}</span>
                     </button>
                   </div>
                 </div>
@@ -223,10 +227,10 @@ export default function AddCowModal({ onClose, onAddCow }) {
 
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>
               {createdCredentials.secretKey
-                ? 'انسخ DEVICE_ID و SECRET_KEY وضعهما في كود ESP32 داخل Arduino IDE. يمكنك أيضاً رؤيتهما لاحقاً من صفحة الأجهزة.'
+                ? tr('انسخ DEVICE_ID و SECRET_KEY وضعهما في كود ESP32 داخل Arduino IDE. يمكنك أيضاً رؤيتهما لاحقاً من صفحة الأجهزة.', 'Copiez DEVICE_ID et SECRET_KEY dans secrets.h (Arduino IDE). Disponibles aussi dans la page Colliers.')
                 : (canPairCollar
-                    ? 'تم ربط الطوق بنجاح. يمكنك استعراض المفتاح السري لاحقاً من صفحة الأجهزة.'
-                    : 'تم تسجيل البقرة وربط معرّف الطوق بنجاح. يمكن لمالك المزرعة استخراج المفتاح السري للطوق من صفحة الأجهزة.')}
+                    ? tr('تم ربط الطوق بنجاح. يمكنك استعراض المفتاح السري لاحقاً من صفحة الأجهزة.', 'Collier associé. La clé secrète reste accessible depuis la page Colliers.')
+                    : tr('تم تسجيل البقرة وربط معرّف الطوق بنجاح. يمكن لمالك المزرعة استخراج المفتاح السري للطوق من صفحة الأجهزة.', 'Vache enregistrée et collier lié. Le propriétaire peut récupérer la clé secrète.'))}
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -236,7 +240,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
                 className="action-btn action-btn-primary"
                 style={{ minHeight: '44px', minWidth: '110px' }}
               >
-                تم — إغلاق
+                {tr('تم — إغلاق', 'Terminé — Fermer')}
               </button>
             </div>
           </div>
@@ -244,14 +248,14 @@ export default function AddCowModal({ onClose, onAddCow }) {
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
               <label htmlFor="cow-tag-number" style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
-                رقم القرط (Tag Number) *
+                {tr('رقم القرط (Tag Number) *', 'Numéro de boucle (Tag) *')}
               </label>
               <input
                 id="cow-tag-number"
                 type="text"
                 required
                 maxLength={20}
-                placeholder="مثال: 1099"
+                placeholder={tr('مثال: 1099', 'Ex : 1099')}
                 value={tagNumber}
                 onChange={(e) => setTagNumber(e.target.value)}
                 disabled={isSubmitting}
@@ -261,14 +265,14 @@ export default function AddCowModal({ onClose, onAddCow }) {
 
             <div>
               <label htmlFor="cow-name" style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
-                اسم أو لقب البقرة *
+                {tr('اسم أو لقب البقرة *', 'Nom de la vache *')}
               </label>
               <input
                 id="cow-name"
                 type="text"
                 required
                 maxLength={50}
-                placeholder="مثال: ياسمينة"
+                placeholder={tr('مثال: ياسمينة', 'Ex : Marguerite')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 disabled={isSubmitting}
@@ -279,7 +283,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
             <div className="grid-2col">
               <div>
                 <label htmlFor="cow-breed" style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
-                  السلالة
+                  {tr('السلالة', 'Race')}
                 </label>
                 <select
                   id="cow-breed"
@@ -299,7 +303,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
 
               <div>
                 <label htmlFor="cow-group" style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
-                  الحظيرة / المجموعة
+                  {tr('الحظيرة / المجموعة', 'Étable / Lot')}
                 </label>
                 <select
                   id="cow-group"
@@ -320,20 +324,20 @@ export default function AddCowModal({ onClose, onAddCow }) {
 
             <div>
               <label htmlFor="cow-device-id" style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
-                معرف طوق التتبع ESP32 (اختياري)
+                {tr('معرف طوق التتبع ESP32 (اختياري)', 'Identifiant du collier ESP32 (optionnel)')}
               </label>
               <input
                 id="cow-device-id"
                 type="text"
                 maxLength={30}
-                placeholder="مثال: ESP32-CM-9A4B (يُولد تلقائياً إن تُرك فارغاً)"
+                placeholder={tr('مثال: ESP32-CM-9A4B (يُولد تلقائياً إن تُرك فارغاً)', 'Ex : ESP32-CM-9A4B (généré auto si vide)')}
                 value={deviceId}
                 onChange={(e) => setDeviceId(e.target.value)}
                 disabled={isSubmitting}
-                style={{ width: '100%', direction: 'ltr', textAlign: 'right' }}
+                style={{ width: '100%', direction: 'ltr', textAlign: lang === 'fr' ? 'left' : 'right' }}
               />
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                لا يتطلب مسح QR — يمكنك إدخال معرّف الـ ESP32 يدوياً أو تركه فارغاً لتوليده تلقائياً.
+                {tr('لا يتطلب مسح QR — يمكنك إدخال معرّف الـ ESP32 يدوياً أو تركه فارغاً لتوليده تلقائياً.', 'Aucun QR requis — saisissez l’ID ESP32 ou laissez vide pour génération automatique.')}
               </div>
             </div>
 
@@ -345,7 +349,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
                 className="action-btn"
                 style={{ minHeight: '44px', minWidth: '80px' }}
               >
-                إلغاء
+                {tr('إلغاء', 'Annuler')}
               </button>
               <button
                 type="submit"
@@ -354,7 +358,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
                 style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: '44px' }}
               >
                 {isSubmitting ? <Loader2 size={16} className="spin-icon" /> : <Plus size={16} />}
-                <span>{isSubmitting ? 'جاري التسجيل...' : 'تسجيل وتعيين'}</span>
+                <span>{isSubmitting ? tr('جاري التسجيل...', 'Enregistrement...') : tr('تسجيل وتعيين', 'Enregistrer')}</span>
               </button>
             </div>
           </form>

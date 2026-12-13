@@ -49,6 +49,7 @@ export function createCowsRouter(broadcast) {
           collar_battery as collarBattery,
           signal_rssi as signalRssi,
           temperature,
+          ambient_temperature as ambientTemperature,
           rumination,
           activity_index as activityIndex,
           health_score as healthScore,
@@ -93,6 +94,7 @@ export function createCowsRouter(broadcast) {
           collar_battery as collarBattery,
           signal_rssi as signalRssi,
           temperature,
+          ambient_temperature as ambientTemperature,
           rumination,
           activity_index as activityIndex,
           health_score as healthScore,
@@ -112,6 +114,7 @@ export function createCowsRouter(broadcast) {
         SELECT 
           strftime('%H:%M', recorded_at) as time,
           temperature as temp,
+          ambient_temperature as ambientTemp,
           rumination,
           activity_index as activity
         FROM telemetry_records

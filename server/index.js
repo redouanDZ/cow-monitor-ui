@@ -9,6 +9,9 @@ import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 import crypto from 'crypto';
 import { WebSocketServer, WebSocket } from 'ws';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Load environment variables (.env)
 dotenv.config();
@@ -69,6 +72,7 @@ import { createInseminationRouter } from './routes/insemination.js';
 import { createAnalyticsRouter } from './routes/analytics.js';
 import { createExportRouter } from './routes/export.js';
 import { startDeviceMonitoring } from './services/deviceMonitor.js';
+import { startMqttSubscriber } from './services/mqttIngest.js';
 
 // 2. Initialize SQLite Database & Tables
 initDatabase();
@@ -84,11 +88,20 @@ if (process.env.TRUST_PROXY) {
 }
 
 // Security hardening: Helmet HTTP headers with Content Security Policy (CSP)
+// connect-src: النفس + الأصول المسموحة (بما فيها ما يقابلها من ws/wss) بدل السماح بأي مضيف ws:/wss:
+const cspConnectSrc = new Set(["'self'"]);
+for (const o of (process.env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean)) {
+  try {
+    const u = new URL(o);
+    cspConnectSrc.add(u.origin);
+    cspConnectSrc.add(`${u.protocol === 'https:' ? 'wss' : 'ws'}://${u.host}`);
+  } catch { /* تجاهل أصل غير صالح */ }
+}
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      connectSrc: ["'self'", "ws:", "wss:"],
+      connectSrc: [...cspConnectSrc],
       imgSrc: ["'self'", "data:"],
       fontSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
@@ -138,7 +151,8 @@ app.use('/api', apiLimiter);
 const server = http.createServer(app);
 
 // 3. Setup WebSocket Server for isolated real-time telemetry streaming
-const wss = new WebSocketServer({ noServer: true });
+// العملاء لا يرسلون بيانات (بث من الخادم فقط): نحصر الحمولة بـ 1KB بدل الافتراضي 100MB (حماية من DoS)
+const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 
 function broadcast(payload, targetFarmId = null) {
   const message = JSON.stringify(payload);
@@ -185,9 +199,9 @@ server.on('upgrade', (request, socket, head) => {
     // Extract session token from Cookie or Bearer header
     let token = null;
     const cookieHeader = request.headers.cookie || '';
-    const match = cookieHeader.match(/cowmonitor_session=([^;]+)/);
+    const match = cookieHeader.match(/(?:^|;\s*)cowmonitor_session=([^;]+)/);
     if (match) {
-      token = decodeURIComponent(match[1]);
+      try { token = decodeURIComponent(match[1]); } catch { token = null; }
     } else if (request.headers.authorization && request.headers.authorization.startsWith('Bearer ')) {
       token = request.headers.authorization.slice(7).trim();
     }
@@ -399,13 +413,14 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'online',
     service: 'BOVIMOOVE IoT Backend',
-    version: '2.0.0-multi-tenant-auth',
+    version: '2.1.0-mqtt-dual-temp',
+    mqttEnabled: Boolean(process.env.MQTT_BROKER_URL),
     timestamp: new Date().toISOString()
   });
 });
 
 // 6b. Serve SPA frontend if built dist exists
-const distDir = path.resolve('dist');
+const distDir = path.resolve(__dirname, '..', 'dist');
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir));
   app.use((req, res, next) => {
@@ -415,14 +430,22 @@ if (fs.existsSync(distDir)) {
   });
 }
 
+// مسار API غير موجود: رد JSON بدل صفحة HTML الافتراضية
+app.use('/api', (_req, res) => {
+  res.status(404).json({ success: false, error: 'المسار المطلوب غير موجود' });
+});
+
 // Centralized error handler
 app.use((err, _req, res, _next) => {
-  console.error('Unhandled Server Error:', err);
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+  if (status >= 500) console.error('Unhandled Server Error:', err);
   const isProd = process.env.NODE_ENV === 'production';
-  res.status(err.status || 500).json({
-    success: false,
-    error: isProd ? 'حدث خطأ داخلي في الخادم' : (err.message || 'حدث خطأ غير متوقع')
-  });
+  let message;
+  if (status === 400 && err.type === 'entity.parse.failed') message = 'JSON غير صالح في جسم الطلب';
+  else if (status === 413) message = 'حجم الطلب أكبر من الحد المسموح';
+  else if (status < 500) message = 'طلب غير صالح';
+  else message = isProd ? 'حدث خطأ داخلي في الخادم' : (err.message || 'حدث خطأ غير متوقع');
+  res.status(status).json({ success: false, error: message });
 });
 
 // 7. Periodic background maintenance (cleanup expired sessions & invites)
@@ -439,6 +462,9 @@ setInterval(() => {
 // 8. Start periodic IoT device status monitoring (15-min offline detection & 90-day retention)
 startDeviceMonitoring(broadcast);
 
+// 9. Start optional MQTT subscriber when MQTT_BROKER_URL is configured
+const _mqttClientHandle = process.env.NODE_ENV !== 'test' ? startMqttSubscriber(broadcast) : null;
+
 // Start Server (Only when run directly, not when imported in test runners)
 const isDirectRun = process.argv[1] && (
   process.argv[1].endsWith('server/index.js') || 
@@ -453,6 +479,27 @@ if (isDirectRun && process.env.NODE_ENV !== 'test') {
     console.log(`   👉 IoT Ingest: POST http://localhost:${PORT}/api/telemetry/ingest`);
     console.log(`====================================================`);
   });
+}
+
+// إغلاق سليم: إيقاف المشترك MQTT وإنهاء اتصالات WebSocket وإغلاق قاعدة البيانات (دمج WAL) عند SIGTERM/SIGINT
+let shuttingDown = false;
+async function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n🛑 [${signal}] إيقاف الخادم بسلام...`);
+  const force = setTimeout(() => process.exit(1), 10000);
+  force.unref();
+  try { if (_mqttClientHandle) await _mqttClientHandle.stop(); } catch { /* ignore */ }
+  for (const client of wss.clients) { try { client.close(1001, 'Server shutting down'); } catch { /* ignore */ } }
+  server.close(() => {
+    try { db.close(); } catch { /* ignore */ }
+    process.exit(0);
+  });
+}
+if (isDirectRun && process.env.NODE_ENV !== 'test') {
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  process.on('unhandledRejection', (reason) => console.error('Unhandled Promise Rejection:', reason));
 }
 
 export { app, server, broadcast };

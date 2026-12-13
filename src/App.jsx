@@ -10,6 +10,7 @@ import {
 import { api, connectRealtimeWebSocket } from './services/api';
 import { sound } from './services/soundAlerts';
 import { useAuth } from './context/useAuth';
+import { useLanguage } from './context/useLanguage';
 
 import Sidebar from './components/Sidebar';
 import BrandLogo from './components/BrandLogo';
@@ -40,7 +41,8 @@ import {
   LogOut, 
   Building2, 
   AlertCircle,
-  Menu
+  Menu,
+  Languages
 } from 'lucide-react';
 
 const isMockEnabled = Boolean(import.meta.env.DEV && (import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_USE_MOCK === true));
@@ -57,6 +59,7 @@ export default function App() {
     logout, 
     switchFarm 
   } = useAuth();
+  const { lang, dir, toggleLang, tr } = useLanguage();
 
   const [activeTab, setActiveTab] = useState('farmer'); // Default to Farmer View
   const [cows, setCows] = useState(() => isMockEnabled ? mockCows : []);
@@ -89,7 +92,10 @@ export default function App() {
 
       setBackendError(null);
       if (!isMockEnabled && (fStats === null || fetchedCows === null)) {
-        setBackendError('تعذر الاتصال بالخادم، يرجى التأكد من تشغيل خادم BOVIMOOVE');
+        setBackendError(tr(
+          'تعذر الاتصال بالخادم، يرجى التأكد من تشغيل خادم BOVIMOOVE',
+          'Impossible de joindre le serveur. Vérifiez que le backend BOVIMOOVE est démarré'
+        ));
         return;
       }
 
@@ -100,12 +106,12 @@ export default function App() {
     } catch (err) {
       console.warn('Backend data load warning:', err);
       if (!isMockEnabled) {
-        setBackendError('تعذر الاتصال بالخادم: ' + (err.message || 'خطأ في الاتصال'));
+        setBackendError(tr('تعذر الاتصال بالخادم: ', 'Erreur de connexion au serveur : ') + (err.message || tr('خطأ في الاتصال', 'Erreur réseau')));
       }
     } finally {
       setIsDataLoading(false);
     }
-  }, []);
+  }, [tr]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -337,7 +343,7 @@ export default function App() {
             <AlertCircle size={32} />
           </div>
           <h2 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>
-            تعذر الاتصال بالخادم
+            {tr('تعذر الاتصال بالخادم', 'Connexion au serveur impossible')}
           </h2>
           <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.6' }}>
             {backendError}
@@ -352,7 +358,7 @@ export default function App() {
               marginTop: '10px'
             }}
           >
-            إعادة المحاولة
+            {tr('إعادة المحاولة', 'Réessayer')}
           </button>
         </div>
       </div>
@@ -370,11 +376,11 @@ export default function App() {
         justifyContent: 'center',
         background: 'var(--bg-app)',
         gap: '16px',
-        direction: 'rtl'
+        direction: dir
       }}>
         <BrandLogo variant="mark" size={56} label="" />
         <p style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-muted)' }}>
-          جاري تحميل بيانات المزرعة والأبقار...
+          {tr('جاري تحميل بيانات المزرعة والأبقار...', 'Chargement des données de la ferme et du troupeau...')}
         </p>
       </div>
     );
@@ -384,24 +390,45 @@ export default function App() {
   const unreadAlertsCount = alerts.filter(a => !a.acknowledged && (canSeeShadow || !a.isShadow)).length;
 
   const getRoleLabel = () => {
-    if (user?.isSystemAdmin) return '👑 مدير عام النظام';
+    if (user?.isSystemAdmin) return tr('👑 مدير عام النظام', '👑 Administrateur système');
     switch (role) {
-      case 'owner': return '🌾 مالك المزرعة';
-      case 'vet': return '🩺 طبيب بيطري';
-      case 'farmer': return '🚜 مزارع ميداني';
-      default: return 'عضو معتمد';
+      case 'owner': return tr('🌾 مالك المزرعة', '🌾 Propriétaire');
+      case 'vet': return tr('🩺 طبيب بيطري', '🩺 Vétérinaire');
+      case 'farmer': return tr('🚜 مزارع ميداني', '🚜 Éleveur');
+      default: return tr('عضو معتمد', 'Membre');
     }
   };
 
   const getPageTitle = () => {
     switch (currentTab) {
-      case 'farmer': return { title: 'واجهة الفلاح الميدانية البسيطة 🚜', subtitle: 'موجز فوري بألوان واضحة بدون تعقيد تقني' };
-      case 'dashboard': return { title: 'لوحة القيادة والتحليلات المتقدمة', subtitle: 'نظرة عامة على حالة القطيع وبث أجهزة الـ ESP32 اللحظي' };
-      case 'herd': return { title: 'إدارة قطيع الأبقار', subtitle: 'سجل الأبقار، التوزيع، والفحوصات الحيوية' };
-      case 'alerts': return { title: 'مركز التنبيهات والإنذار المبكر', subtitle: 'التنبيهات الصحية ومواسم الشبق' };
-      case 'quality': return { title: 'شاشة جودة وكفاءة التنبيهات 🎯', subtitle: 'تقييم الحقيقة المرجعية (Ground Truth) وحساب فواصل الثقة الإحصائية' };
-      case 'devices': return { title: 'أجهزة وأطواق التتبع (IoT ESP32)', subtitle: 'مراقبة شحن البطاريات وجودة الإشارة' };
-      case 'settings': return { title: 'إعدادات النظام والمزرعة', subtitle: 'تخصيص الحساسية وتفاصيل المزرعة وإدارة الفريق' };
+      case 'farmer': return {
+        title: tr('واجهة الفلاح الميدانية البسيطة 🚜', 'Vue Éleveur simplifiée 🚜'),
+        subtitle: tr('موجز فوري بألوان واضحة بدون تعقيد تقني', 'Résumé visuel immédiat sans jargon technique')
+      };
+      case 'dashboard': return {
+        title: tr('لوحة القيادة والتحليلات المتقدمة', 'Tableau de bord & Analyses'),
+        subtitle: tr('نظرة عامة على حالة القطيع وبث أجهزة الـ ESP32 اللحظي', 'Vue d’ensemble du troupeau et flux ESP32 en temps réel')
+      };
+      case 'herd': return {
+        title: tr('إدارة قطيع الأبقار', 'Gestion du troupeau'),
+        subtitle: tr('سجل الأبقار، التوزيع، والفحوصات الحيوية', 'Registre des vaches, lots et constantes vitales')
+      };
+      case 'alerts': return {
+        title: tr('مركز التنبيهات والإنذار المبكر', 'Centre d’alertes précoces'),
+        subtitle: tr('التنبيهات الصحية ومواسم الشبق', 'Alertes sanitaires et détection des chaleurs')
+      };
+      case 'quality': return {
+        title: tr('شاشة جودة وكفاءة التنبيهات 🎯', 'Qualité des alertes & IA 🎯'),
+        subtitle: tr('تقييم الحقيقة المرجعية (Ground Truth) وحساب فواصل الثقة الإحصائية', 'Évaluation terrain (Ground Truth) et intervalles de confiance')
+      };
+      case 'devices': return {
+        title: tr('أجهزة وأطواق التتبع (IoT ESP32)', 'Colliers & Capteurs IoT (ESP32)'),
+        subtitle: tr('مراقبة شحن البطاريات وجودة الإشارة', 'Suivi de la batterie et de la qualité du signal')
+      };
+      case 'settings': return {
+        title: tr('إعدادات النظام والمزرعة', 'Paramètres de la ferme et du système'),
+        subtitle: tr('تخصيص الحساسية وتفاصيل المزرعة وإدارة الفريق', 'Seuils d’alerte, informations ferme et équipe')
+      };
       default: return { title: 'BOVIMOOVE', subtitle: '' };
     }
   };
@@ -429,7 +456,7 @@ export default function App() {
               type="button"
               className="mobile-menu-btn"
               onClick={() => setIsSidebarOpen(true)}
-              aria-label="فتح القائمة الرئيسية"
+              aria-label={tr('فتح القائمة الرئيسية', 'Ouvrir le menu principal')}
             >
               <Menu size={22} />
             </button>
@@ -440,6 +467,19 @@ export default function App() {
           </div>
 
           <div className="top-actions">
+            {/* Language Toggle (AR / FR) */}
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="action-btn"
+              title={tr('التبديل إلى الفرنسية', 'Passer en arabe')}
+              aria-label={tr('تبديل اللغة إلى الفرنسية', 'Changer la langue en arabe')}
+              style={{ minHeight: '44px', fontWeight: '800', fontFamily: 'var(--font-latin)', gap: '6px' }}
+            >
+              <Languages size={16} />
+              <span>{lang === 'ar' ? 'FR' : 'AR'}</span>
+            </button>
+
             {/* Live ESP32 Collar Stream Status Indicator */}
             <div className={`top-live-pill ${isLiveConnected ? 'live' : 'connecting'}`}>
               <Radio size={16} className={isLiveConnected ? 'spin-icon' : ''} style={{ animationDuration: '3s' }} />
@@ -450,7 +490,7 @@ export default function App() {
                 background: isLiveConnected ? 'var(--success)' : 'var(--critical)',
                 boxShadow: isLiveConnected ? '0 0 8px var(--success)' : 'none'
               }}></span>
-              <span>{isLiveConnected ? 'بث أطواق ESP32 حي ومباشر' : 'جاري الاتصال بالأطواق...'}</span>
+              <span>{isLiveConnected ? tr('بث أطواق ESP32 حي ومباشر', 'Flux ESP32 en direct') : tr('جاري الاتصال بالأطواق...', 'Connexion aux colliers...')}</span>
             </div>
 
             {/* Farm Switcher Dropdown */}
@@ -462,7 +502,7 @@ export default function App() {
                   onChange={handleFarmSwitch}
                   disabled={switchingFarm}
                   className="top-farm-select"
-                  aria-label="تبديل المزرعة النشطة"
+                  aria-label={tr('تبديل المزرعة النشطة', 'Changer de ferme active')}
                 >
                   {memberships.map(m => (
                     <option key={m.farm_id} value={m.farm_id}>
@@ -474,7 +514,7 @@ export default function App() {
             ) : (
               <div className="top-pill-box">
                 <Building2 size={16} color="var(--primary)" />
-                <span>{activeFarm?.name || 'المزرعة الحالية'}</span>
+                <span>{activeFarm?.name || tr('المزرعة الحالية', 'Ferme actuelle')}</span>
               </div>
             )}
 
@@ -488,8 +528,8 @@ export default function App() {
               <button
                 type="button"
                 onClick={logout}
-                title="تسجيل الخروج من المنظومة"
-                aria-label="تسجيل الخروج من الحساب"
+                title={tr('تسجيل الخروج من المنظومة', 'Se déconnecter')}
+                aria-label={tr('تسجيل الخروج من الحساب', 'Déconnexion')}
                 style={{
                   background: 'var(--critical-light)',
                   border: '1px solid var(--critical-border)',
@@ -513,30 +553,30 @@ export default function App() {
               <button 
                 onClick={() => setActiveTab('dashboard')} 
                 className="action-btn"
-                aria-label="عرض التحليلات المتقدمة"
+                aria-label={tr('عرض التحليلات المتقدمة', 'Analyses avancées')}
                 style={{ background: 'var(--surface-subtle)', fontWeight: 'bold', minHeight: '44px' }}
               >
                 <LayoutDashboard size={18} />
-                <span>عرض التحليلات المتقدمة</span>
+                <span>{tr('عرض التحليلات المتقدمة', 'Analyses avancées')}</span>
               </button>
             ) : (
               <button 
                 onClick={() => setActiveTab('farmer')} 
                 className="action-btn action-btn-primary"
-                aria-label="العودة لواجهة الفلاح البسيطة"
+                aria-label={tr('العودة لواجهة الفلاح البسيطة', 'Vue Éleveur simplifiée')}
                 style={{ background: 'var(--warning)', borderColor: 'var(--warning-border)', minHeight: '44px' }}
               >
                 <Tractor size={18} />
-                <span>العودة لواجهة الفلاح البسيطة 🚜</span>
+                <span>{tr('العودة لواجهة الفلاح البسيطة 🚜', 'Vue Éleveur simplifiée 🚜')}</span>
               </button>
             )}
 
             <button 
               onClick={() => setActiveTab('alerts')} 
               className="action-btn"
-              aria-label={`مركز التنبيهات، لديك ${unreadAlertsCount} تنبيه مفتوح`}
+              aria-label={tr(`مركز التنبيهات، لديك ${unreadAlertsCount} تنبيه مفتوح`, `Centre d’alertes, ${unreadAlertsCount} alerte(s) ouverte(s)`)}
               style={{ position: 'relative', minHeight: '44px', minWidth: '44px', padding: '10px' }}
-              title="التنبيهات المفتوحة"
+              title={tr('التنبيهات المفتوحة', 'Alertes actives')}
             >
               <Bell size={18} />
               {unreadAlertsCount > 0 && (

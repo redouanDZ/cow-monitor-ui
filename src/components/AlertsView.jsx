@@ -12,20 +12,22 @@ import {
   Cpu
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import { useLanguage } from '../context/useLanguage';
 import { api } from '../services/api';
 
 const DIAGNOSIS_OPTIONS = [
-  { value: 'mastitis', label: 'التهاب الضرع (Mastitis)' },
-  { value: 'fever_other', label: 'حمى أو عدوى جهازية أخرى (Fever / Systemic)' },
-  { value: 'estrus', label: 'شياع / شبق حقيقي (True Estrus)' },
-  { value: 'lameness', label: 'عرج أو إصابة حوافر (Lameness / Hoof)' },
-  { value: 'calving', label: 'مخاض أو اقتراب ولادة (Calving)' },
-  { value: 'digestive', label: 'اضطراب هضمي / خمول حركي (Digestive / Lethargy)' },
-  { value: 'other', label: 'تشخيص سريري آخر (Other Clinical)' }
+  { value: 'mastitis', ar: 'التهاب الضرع (Mastitis)', fr: 'Mammite (Mastitis)' },
+  { value: 'fever_other', ar: 'حمى أو عدوى جهازية أخرى (Fever / Systemic)', fr: 'Fièvre / infection systémique' },
+  { value: 'estrus', ar: 'شياع / شبق حقيقي (True Estrus)', fr: 'Chaleurs réelles (True Estrus)' },
+  { value: 'lameness', ar: 'عرج أو إصابة حوافر (Lameness / Hoof)', fr: 'Boiterie / lésion du sabot' },
+  { value: 'calving', ar: 'مخاض أو اقتراب ولادة (Calving)', fr: 'Vêlage imminent (Calving)' },
+  { value: 'digestive', ar: 'اضطراب هضمي / خمول حركي (Digestive / Lethargy)', fr: 'Trouble digestif / léthargie' },
+  { value: 'other', ar: 'تشخيص سريري آخر (Other Clinical)', fr: 'Autre diagnostic clinique' }
 ];
 
 export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag }) {
   const { role, user } = useAuth();
+  const { dir, tr } = useLanguage();
   const isVet = role === 'vet' || role === 'owner' || user?.isSystemAdmin;
   const isFarmer = role === 'farmer';
 
@@ -84,10 +86,10 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
           onAcknowledgeAlert(alertId);
         }
       } else {
-        setReviewError(res?.error || 'تعذر حفظ المراجعة السريرية');
+        setReviewError(res?.error || tr('تعذر حفظ المراجعة السريرية', 'Impossible d’enregistrer l’évaluation'));
       }
     } catch (err) {
-      setReviewError(err.message || 'تعذر حفظ المراجعة السريرية');
+      setReviewError(err.message || tr('تعذر حفظ المراجعة السريرية', 'Impossible d’enregistrer l’évaluation'));
     } finally {
       setIsSubmittingReview(false);
     }
@@ -95,24 +97,29 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
 
   const formatFeaturesSnapshot = (features, alertType) => {
     if (!features || typeof features !== 'object') {
-      return alertType === 'fever' ? 'تم الرصد عند تجاوز عتبة الحرارة المحددة' : 'رصد تلقائي بناءً على خوارزميات القياس اللحظي';
+      return alertType === 'fever'
+        ? tr('تم الرصد عند تجاوز عتبة الحرارة المحددة', 'Détecté lors du dépassement du seuil thermique')
+        : tr('رصد تلقائي بناءً على خوارزميات القياس اللحظي', 'Détection automatique temps réel');
     }
 
     const parts = [];
     if (features.temperature !== undefined) {
-      parts.push(`حرارة: ${features.temperature}°C${features.threshold ? ` (عتبة: ${features.threshold}°C)` : ''}`);
+      parts.push(tr(
+        `حرارة: ${features.temperature}°C${features.threshold ? ` (عتبة: ${features.threshold}°C)` : ''}`,
+        `Temp : ${features.temperature}°C${features.threshold ? ` (seuil : ${features.threshold}°C)` : ''}`
+      ));
     }
     if (features.activity !== undefined || features.activityIndex !== undefined) {
-      parts.push(`حركة: ${features.activity ?? features.activityIndex}`);
+      parts.push(tr('حركة: ', 'Activité : ') + `${features.activity ?? features.activityIndex}`);
     }
     if (features.battery !== undefined) {
-      parts.push(`بطارية: ${features.battery}%`);
+      parts.push(tr('بطارية: ', 'Batterie : ') + `${features.battery}%`);
     }
     if (features.networkMode) {
-      parts.push(`بث: ${features.networkMode}`);
+      parts.push(tr('بث: ', 'Réseau : ') + `${features.networkMode}`);
     }
 
-    return parts.length > 0 ? parts.join(' | ') : 'لقطة قياسات حيوية معتمدة';
+    return parts.length > 0 ? parts.join(' | ') : tr('لقطة قياسات حيوية معتمدة', 'Capture biométrique validée');
   };
 
   const filteredAlerts = alerts.filter(a => {
@@ -129,15 +136,15 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
   });
 
   return (
-    <div className="content-body" style={{ direction: 'rtl', padding: '20px 16px', maxWidth: '1100px', margin: '0 auto' }}>
+    <div className="content-body" style={{ direction: dir, padding: '20px 16px', maxWidth: '1100px', margin: '0 auto' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
         <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>مركز التنبيهات والإنذار المبكر</h2>
+          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>{tr('مركز التنبيهات والإنذار المبكر', 'Centre d’alertes précoces')}</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
             {isVet 
-              ? 'مراجعة سريرية ميدانية سريعة بنقرتين لتوثيق الحقيقة المرجعية (Ground Truth)'
-              : 'متابعة لحظية للحالات الصحية ومواسم الشياع وبث أطواق الأبقار'}
+              ? tr('مراجعة سريرية ميدانية سريعة بنقرتين لتوثيق الحقيقة المرجعية (Ground Truth)', 'Validation clinique rapide en 2 clics pour documenter la vérité terrain')
+              : tr('متابعة لحظية للحالات الصحية ومواسم الشياع وبث أطواق الأبقار', 'Suivi temps réel des alertes sanitaires, chaleurs et colliers')}
           </p>
         </div>
 
@@ -148,23 +155,23 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
               <button
                 onClick={() => setFilterStatus('unreviewed')}
                 className={`filter-pill-btn ${filterStatus === 'unreviewed' ? 'active' : ''}`}
-                aria-label="تصفية التنبيهات بانتظار المراجعة"
+                aria-label={tr('تصفية التنبيهات بانتظار المراجعة', 'Alertes à vérifier')}
               >
-                بانتظار المراجعة
+                {tr('بانتظار المراجعة', 'À vérifier')}
               </button>
               <button
                 onClick={() => setFilterStatus('reviewed')}
                 className={`filter-pill-btn ${filterStatus === 'reviewed' ? 'active' : ''}`}
-                aria-label="تصفية التنبيهات المراجعة"
+                aria-label={tr('تصفية التنبيهات المراجعة', 'Alertes vérifiées')}
               >
-                تمت مراجعتها
+                {tr('تمت مراجعتها', 'Vérifiées')}
               </button>
               <button
                 onClick={() => setFilterStatus('all')}
                 className={`filter-pill-btn ${filterStatus === 'all' ? 'active' : ''}`}
-                aria-label="عرض جميع التنبيهات"
+                aria-label={tr('عرض جميع التنبيهات', 'Toutes les alertes')}
               >
-                الكل ({alerts.length})
+                {tr('الكل', 'Tout')} ({alerts.length})
               </button>
             </div>
           )}
@@ -174,23 +181,23 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
               <button
                 onClick={() => setFilterShadow('all')}
                 className={`filter-pill-btn ${filterShadow === 'all' ? 'active' : ''}`}
-                aria-label="جميع القواعد"
+                aria-label={tr('جميع القواعد', 'Toutes les règles')}
               >
-                كافة القواعد
+                {tr('كافة القواعد', 'Toutes règles')}
               </button>
               <button
                 onClick={() => setFilterShadow('production')}
                 className={`filter-pill-btn ${filterShadow === 'production' ? 'active' : ''}`}
-                aria-label="قواعد الإنتاج الفعلي"
+                aria-label={tr('قواعد الإنتاج الفعلي', 'Production')}
               >
-                الإنتاج
+                {tr('الإنتاج', 'Production')}
               </button>
               <button
                 onClick={() => setFilterShadow('shadow')}
                 className={`filter-pill-btn ${filterShadow === 'shadow' ? 'active' : ''}`}
-                aria-label="تنبيهات الوضع الصامت"
+                aria-label={tr('تنبيهات الوضع الصامت', 'Mode Shadow')}
               >
-                وضع صامت
+                {tr('وضع صامت', 'Mode Shadow')}
               </button>
             </div>
           )}
@@ -199,18 +206,18 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
             <button 
               onClick={() => setFilterSeverity('all')}
               className={`action-btn ${filterSeverity === 'all' ? 'action-btn-primary' : ''}`}
-              aria-label="جميع درجات التنبيه"
+              aria-label={tr('جميع درجات التنبيه', 'Toutes sévérités')}
               style={{ minHeight: '44px', padding: '8px 14px', fontSize: '13px' }}
             >
-              كافة الدرجات
+              {tr('كافة الدرجات', 'Toutes')}
             </button>
             <button 
               onClick={() => setFilterSeverity('critical')}
               className={`action-btn ${filterSeverity === 'critical' ? 'action-btn-primary' : ''}`}
-              aria-label="تصفية الحالات الحرجة"
+              aria-label={tr('تصفية الحالات الحرجة', 'Critiques')}
               style={{ minHeight: '44px', padding: '8px 14px', fontSize: '13px', color: filterSeverity === 'critical' ? '#fff' : 'var(--critical)' }}
             >
-              حرجة
+              {tr('حرجة', 'Critiques')}
             </button>
           </div>
         </div>
@@ -221,8 +228,8 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
         {filteredAlerts.length === 0 ? (
           <div className="glass-card empty-state-box">
             <CheckCircle size={36} color="var(--primary)" style={{ margin: '0 auto 12px auto' }} />
-            <h3 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-main)' }}>لا توجد تنبيهات مطابقة لهذا الفلتر</h3>
-            <p style={{ fontSize: '14px', marginTop: '4px' }}>جميع المؤشرات الحيوية للقطيع في النطاق المستقر</p>
+            <h3 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-main)' }}>{tr('لا توجد تنبيهات مطابقة لهذا الفلتر', 'Aucune alerte pour ce filtre')}</h3>
+            <p style={{ fontSize: '14px', marginTop: '4px' }}>{tr('جميع المؤشرات الحيوية للقطيع في النطاق المستقر', 'Toutes les constantes du troupeau sont stables')}</p>
           </div>
         ) : (
           filteredAlerts.map(alert => {
@@ -236,7 +243,7 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                 style={{
                   padding: '18px 20px',
                   borderRadius: '14px',
-                  borderRight: alert.severity === 'critical' ? '5px solid var(--critical)' : alert.severity === 'warning' ? '5px solid var(--warning)' : '5px solid var(--cyan)',
+                  borderInlineStart: alert.severity === 'critical' ? '5px solid var(--critical)' : alert.severity === 'warning' ? '5px solid var(--warning)' : '5px solid var(--cyan)',
                   background: activeRev?.verdict === 'false_positive' ? 'rgba(255,255,255,0.015)' : 'var(--bg-card)'
                 }}
               >
@@ -278,7 +285,7 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                               gap: '4px'
                             }}
                           >
-                            وضع صامت ({alert.ruleVersion || 'تجريبي'})
+                            {tr('وضع صامت', 'Shadow')} ({alert.ruleVersion || tr('تجريبي', 'exp.')})
                           </span>
                         )}
 
@@ -299,22 +306,22 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                               gap: '4px'
                             }}
                           >
-                            {activeRev.verdict === 'confirmed' && '✓ مؤكد سريرياً من الطبيب'}
-                            {activeRev.verdict === 'false_positive' && '✗ إنذار كاذب (فحص سلبي)'}
-                            {activeRev.verdict === 'uncertain' && '؟ غير مؤكد / قيد المتابعة'}
+                            {activeRev.verdict === 'confirmed' && tr('✓ مؤكد سريرياً من الطبيب', '✓ Confirmé cliniquement')}
+                            {activeRev.verdict === 'false_positive' && tr('✗ إنذار كاذب (فحص سلبي)', '✗ Fausse alerte')}
+                            {activeRev.verdict === 'uncertain' && tr('؟ غير مؤكد / قيد المتابعة', '? Incertain / En suivi')}
                           </span>
                         )}
                       </div>
 
                       <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        البقرة: <button 
+                        {tr('البقرة:', 'Vache :')} <button 
                           type="button"
                           onClick={() => alert.tagNumber && onSelectCowTag && onSelectCowTag(alert.tagNumber)} 
                           style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: '800', cursor: alert.tagNumber ? 'pointer' : 'default', padding: 0 }}
-                          aria-label={`عرض تفاصيل البقرة #${alert.tagNumber || alert.cowId || ''}`}
+                          aria-label={tr(`عرض تفاصيل البقرة #${alert.tagNumber || alert.cowId || ''}`, `Voir fiche #${alert.tagNumber || alert.cowId || ''}`)}
                         >
-                          {alert.tagNumber ? `#${alert.tagNumber}` : (alert.cowId || 'غير محدد')} ({alert.cowName || 'بقرة'})
-                        </button> | التوقيت: {alert.time || 'الآن'}
+                          {alert.tagNumber ? `#${alert.tagNumber}` : (alert.cowId || tr('غير محدد', 'Inconnu'))} ({alert.cowName || tr('بقرة', 'Vache')})
+                        </button> | {tr('التوقيت:', 'Heure :')} {alert.time || tr('الآن', 'À l’instant')}
                       </div>
 
                       {/* features_snapshot readable display */}
@@ -332,12 +339,12 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         border: '1px solid rgba(6,182,212,0.15)'
                       }}>
                         <Cpu size={14} />
-                        <span><strong>ما بُني عليه القرار:</strong> {formatFeaturesSnapshot(alert.featuresSnapshot, alert.type)}</span>
+                        <span><strong>{tr('ما بُني عليه القرار:', 'Base décisionnelle :')}</strong> {formatFeaturesSnapshot(alert.featuresSnapshot, alert.type)}</span>
                       </div>
 
                       {alert.actionTip && (
                         <div style={{ marginTop: '8px', fontSize: '13px', background: 'rgba(255,255,255,0.02)', padding: '8px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-card)' }}>
-                          <strong>الإرشاد الميداني:</strong> {alert.actionTip}
+                          <strong>{tr('الإرشاد الميداني:', 'Conduite à tenir :')}</strong> {alert.actionTip}
                         </div>
                       )}
 
@@ -346,8 +353,8 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <UserCheck size={14} color="#059669" />
                           <span>
-                            راجعه: <strong style={{ color: 'var(--text-main)' }}>{activeRev.reviewer}</strong> | التشخيص: {activeRev.diagnosis} | زمن الاستجابة: {activeRev.responseMinutes} دقيقة
-                            {activeRev.notes && ` (ملاحظة: ${activeRev.notes})`}
+                            {tr('راجعه:', 'Évalué par :')} <strong style={{ color: 'var(--text-main)' }}>{activeRev.reviewer}</strong> | {tr('التشخيص:', 'Diagnostic :')} {activeRev.diagnosis} | {tr('زمن الاستجابة:', 'Réponse :')} {activeRev.responseMinutes} {tr('دقيقة', 'min')}
+                            {activeRev.notes && ` (${tr('ملاحظة:', 'Note :')} ${activeRev.notes})`}
                           </span>
                         </div>
                       )}
@@ -377,12 +384,12 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         }}
                       >
                         <Check size={16} />
-                        <span>مؤكَّد ✓</span>
+                        <span>{tr('مؤكَّد ✓', 'Confirmé ✓')}</span>
                       </button>
 
                       <button 
                         onClick={() => handleStartReview(alert, 'false_positive')}
-                        aria-label="تسجيل التنبيه كإنذار كاذب"
+                        aria-label={tr('تسجيل التنبيه كإنذار كاذب', 'Marquer fausse alerte')}
                         style={{
                           minHeight: '44px',
                           minWidth: '95px',
@@ -400,12 +407,12 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         }}
                       >
                         <X size={16} />
-                        <span>إنذار كاذب ✗</span>
+                        <span>{tr('إنذار كاذب ✗', 'Faux positif ✗')}</span>
                       </button>
 
                       <button 
                         onClick={() => handleStartReview(alert, 'uncertain')}
-                        aria-label="تسجيل التنبيه كغير متأكد"
+                        aria-label={tr('تسجيل التنبيه كغير متأكد', 'Marquer incertain')}
                         style={{
                           minHeight: '44px',
                           minWidth: '90px',
@@ -423,18 +430,18 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         }}
                       >
                         <HelpCircle size={16} />
-                        <span>غير متأكد ؟</span>
+                        <span>{tr('غير متأكد ؟', 'Incertain ?')}</span>
                       </button>
 
                       {!alert.acknowledged && (
                         <button
                           onClick={() => onAcknowledgeAlert && onAcknowledgeAlert(alert.id)}
                           className="action-btn"
-                          aria-label="تأكيد الاطلاع وإغلاق التنبيه"
+                          aria-label={tr('تأكيد الاطلاع وإغلاق التنبيه', 'Acquitter l’alerte')}
                           style={{ minHeight: '44px', padding: '10px 14px', fontSize: '13px' }}
                         >
                           <Check size={16} />
-                          <span>تأكيد الاطلاع</span>
+                          <span>{tr('تأكيد الاطلاع', 'Acquitter')}</span>
                         </button>
                       )}
                     </div>
@@ -445,11 +452,11 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                     <button 
                       onClick={() => onAcknowledgeAlert && onAcknowledgeAlert(alert.id)}
                       className="action-btn action-btn-primary"
-                      aria-label="تأكيد الاطلاع على التنبيه"
+                      aria-label={tr('تأكيد الاطلاع على التنبيه', 'Confirmer la lecture')}
                       style={{ minHeight: '44px', padding: '10px 18px', fontSize: '13px' }}
                     >
                       <Check size={16} />
-                      <span>تأكيد المشاهدة</span>
+                      <span>{tr('تأكيد المشاهدة', 'Vu')}</span>
                     </button>
                   )}
                 </div>
@@ -468,11 +475,16 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--text-main)' }}>
-                        تسجيل القرار السريري: {reviewVerdict === 'confirmed' ? '✓ تأكيد الحالة' : reviewVerdict === 'false_positive' ? '✗ إنذار كاذب' : '؟ غير متأكد'}
+                        {tr('تسجيل القرار السريري:', 'Décision clinique :')}{' '}
+                        {reviewVerdict === 'confirmed'
+                          ? tr('✓ تأكيد الحالة', '✓ Cas confirmé')
+                          : reviewVerdict === 'false_positive'
+                            ? tr('✗ إنذار كاذب', '✗ Fausse alerte')
+                            : tr('؟ غير متأكد', '? Incertain')}
                       </span>
                       <button 
                         onClick={() => setActiveReviewAlertId(null)} 
-                        aria-label="إلغاء المراجعة"
+                        aria-label={tr('إلغاء المراجعة', 'Annuler')}
                         style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', minHeight: '44px', minWidth: '44px' }}
                       >
                         <X size={18} />
@@ -481,12 +493,12 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
 
                     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
                       <label style={{ fontSize: '13px', fontWeight: '700', minWidth: '90px' }}>
-                        التشخيص الطبي:
+                        {tr('التشخيص الطبي:', 'Diagnostic :')}
                       </label>
                       <select
                         value={reviewDiagnosis}
                         onChange={(e) => setReviewDiagnosis(e.target.value)}
-                        aria-label="اختيار التشخيص الطبي"
+                        aria-label={tr('اختيار التشخيص الطبي', 'Choisir le diagnostic')}
                         style={{
                           minHeight: '44px',
                           padding: '8px 12px',
@@ -500,16 +512,16 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         }}
                       >
                         {DIAGNOSIS_OPTIONS.map(opt => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          <option key={opt.value} value={opt.value}>{tr(opt.ar, opt.fr)}</option>
                         ))}
                       </select>
 
                       <input
                         type="text"
-                        placeholder="ملاحظات سريرية اختيارية..."
+                        placeholder={tr('ملاحظات سريرية اختيارية...', 'Notes cliniques optionnelles...')}
                         value={reviewNotes}
                         onChange={(e) => setReviewNotes(e.target.value)}
-                        aria-label="ملاحظة الطبيب الاختيارية"
+                        aria-label={tr('ملاحظة الطبيب الاختيارية', 'Note vétérinaire')}
                         style={{
                           minHeight: '44px',
                           padding: '8px 12px',
@@ -526,11 +538,11 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         onClick={() => handleSubmitReview(alert.id)}
                         disabled={isSubmittingReview}
                         className="action-btn action-btn-primary"
-                        aria-label="حفظ المراجعة السريرية"
+                        aria-label={tr('حفظ المراجعة السريرية', 'Enregistrer l’évaluation')}
                         style={{ minHeight: '44px', padding: '10px 20px', fontSize: '13px', fontWeight: '800' }}
                       >
                         <Send size={15} />
-                        <span>{isSubmittingReview ? 'جاري الحفظ...' : 'حفظ المراجعة ✓'}</span>
+                        <span>{isSubmittingReview ? tr('جاري الحفظ...', 'Enregistrement...') : tr('حفظ المراجعة ✓', 'Enregistrer ✓')}</span>
                       </button>
                     </div>
                     {reviewError && (

@@ -71,7 +71,7 @@
 .sidebar {
   width: 280px;
   background: var(--bg-sidebar);
-  border-left: 1px solid var(--border-card);
+  border-inline-end: 1px solid var(--border-card);
   display: flex;
   flex-direction: column;
   padding: 24px 18px;
@@ -151,7 +151,7 @@
   color: var(--primary);
   background: var(--primary-light);
   border: 1.5px solid var(--primary-border);
-  border-right: 4px solid var(--primary);
+  border-inline-start: 4px solid var(--primary);
   font-weight: 800;
 }
 
@@ -165,7 +165,7 @@
 }
 .nav-item.highlight-farmer.active {
   background: rgba(245, 158, 11, 0.28);
-  border-right: 4px solid var(--warning);
+  border-inline-start: 4px solid var(--warning);
 }
 
 .nav-badge {
@@ -784,7 +784,7 @@ html, body, #root {
 
 /* Settings View Styles */
 .settings-tab-btn { padding: 14px; justify-content: flex-start; min-height: 48px; border-radius: 12px; width: 100%; }
-.settings-tab-text { text-align: right; margin-right: 8px; }
+.settings-tab-text { text-align: start; margin-inline-start: 8px; }
 .settings-tab-title { font-weight: 800; font-size: 14px; }
 .settings-tab-sub { font-size: 11px; opacity: 0.8; }
 .settings-table-cell { padding: 12px 8px; }
@@ -870,7 +870,7 @@ html, body, #root {
   .sidebar {
     position: fixed;
     top: 0;
-    right: 0;
+    inset-inline-start: 0;
     bottom: 0;
     height: 100vh;
     z-index: 150;
@@ -880,8 +880,14 @@ html, body, #root {
     max-width: 85vw;
     width: 290px;
   }
+
+  html[dir="ltr"] .sidebar {
+    transform: translateX(-100%);
+    box-shadow: 6px 0 24px rgba(0, 0, 0, 0.25);
+  }
   
-  .sidebar.open {
+  .sidebar.open,
+  html[dir="ltr"] .sidebar.open {
     transform: translateX(0);
   }
 }
@@ -930,7 +936,7 @@ html, body, #root {
     font-weight: 700;
     color: var(--text-muted);
     font-size: 13px;
-    margin-left: 12px;
+    margin-inline-end: 12px;
   }
 
   .metrics-grid {

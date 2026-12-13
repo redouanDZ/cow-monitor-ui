@@ -11,6 +11,7 @@ export function processCowTelemetry({
   cow,
   deviceId,
   tempVal,
+  ambientTempVal = null,
   rumVal,
   actVal,
   batVal,
@@ -164,7 +165,7 @@ export function processCowTelemetry({
       const calcProb = Math.min(98, Math.round((actVal / 240) * 90));
       if (!isShadow) {
         hasProductionEstrus = true;
-        if (!hasProductionFever && cow.status !== 'pregnant' && cow.status !== 'dry') {
+        if (!hasProductionFever && cow.status !== 'pregnant' && cow.status !== 'dry' && cow.status !== 'treatment') {
           newStatus = 'estrus';
           newStatusLabel = 'فترة شبق (جاهزة للتلقيح)';
         }
@@ -287,7 +288,9 @@ export function processCowTelemetry({
   }
 
   // استعادة الحالة الصحية تدريجياً عند زوال الحمى أو الشبق وعدم وجود حالة خاصة (مثل pregnant أو dry)
-  if (!hasProductionFever && cow.status === 'treatment') {
+  // الحالة 'treatment' التي عيّنها الطبيب/المالك يدوياً لا تُصفَّر تلقائياً؛ نتراجع فقط عن حالة "اشتباه حمى" التي ولّدها المحرك نفسه
+  const isAutoFeverTreatment = cow.status === 'treatment' && String(cow.status_label || '').includes('اشتباه حمى');
+  if (!hasProductionFever && isAutoFeverTreatment) {
     newStatus = hasProductionEstrus ? 'estrus' : 'lactating';
     newStatusLabel = hasProductionEstrus ? 'فترة شبق (جاهزة للتلقيح)' : 'حلوب نشطة';
     healthScore = Math.max(healthScore, 90);
@@ -303,6 +306,7 @@ export function processCowTelemetry({
   db.prepare(`
     UPDATE cows SET
       temperature = COALESCE(?, temperature),
+      ambient_temperature = COALESCE(?, ambient_temperature),
       rumination = COALESCE(?, rumination),
       activity_index = COALESCE(?, activity_index),
       collar_battery = COALESCE(?, collar_battery),
@@ -315,7 +319,7 @@ export function processCowTelemetry({
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ? AND farm_id = ?
   `).run(
-    tempVal, rumVal, actVal, batVal, rssiVal,
+    tempVal, ambientTempVal, rumVal, actVal, batVal, rssiVal,
     newStatus, newStatusLabel, healthScore, estrusProb,
     `الآن (${networkMode})`,
     cow.id, targetFarmId
@@ -328,6 +332,7 @@ export function processCowTelemetry({
       cowId: cow.id,
       tagNumber: cow.tag_number,
       temperature: tempVal !== null ? tempVal : cow.temperature,
+      ambientTemperature: ambientTempVal !== null ? ambientTempVal : (cow.ambient_temperature ?? null),
       rumination: rumVal !== null ? rumVal : cow.rumination,
       activityIndex: actVal !== null ? actVal : cow.activity_index,
       battery: batVal !== null ? batVal : cow.collar_battery,

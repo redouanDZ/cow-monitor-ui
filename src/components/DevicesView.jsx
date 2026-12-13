@@ -15,9 +15,11 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/useAuth';
+import { useLanguage } from '../context/useLanguage';
 
 export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) {
   const { hasPermission } = useAuth();
+  const { tr } = useLanguage();
   const canAddCow = hasPermission('add_cow');
   const canPairCollar = hasPermission('pair_collar');
 
@@ -62,7 +64,7 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
       }, 1800);
       timersRef.current.push(id);
     } catch {
-      setActionMessage({ type: 'error', text: 'تعذر النسخ التلقائي، يرجى النسخ يدوياً' });
+      setActionMessage({ type: 'error', text: tr('تعذر النسخ التلقائي، يرجى النسخ يدوياً', 'Copie automatique impossible, copiez manuellement') });
     }
   };
 
@@ -74,7 +76,10 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
     if (!canPairCollar || rotatingId) return;
     const displayId = device.deviceId || device.id;
     const confirmed = window.confirm(
-      `هل تريد توليد مفتاح سري جديد للطوق ${displayId}؟ سيتوقف المفتاح القديم عن العمل حتى يتم تحديث كود ESP32.`
+      tr(
+        `هل تريد توليد مفتاح سري جديد للطوق ${displayId}؟ سيتوقف المفتاح القديم عن العمل حتى يتم تحديث كود ESP32.`,
+        `Générer une nouvelle clé secrète pour le collier ${displayId} ? L’ancienne clé cessera de fonctionner jusqu’à mise à jour du firmware ESP32.`
+      )
     );
     if (!confirmed) return;
 
@@ -86,7 +91,7 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
         setRevealedKeys((prev) => ({ ...prev, [device.id]: true }));
         setActionMessage({
           type: 'success',
-          text: `تم تحديث المفتاح السري للطوق ${displayId} بنجاح`
+          text: tr(`تم تحديث المفتاح السري للطوق ${displayId} بنجاح`, `Clé secrète du collier ${displayId} mise à jour`)
         });
         if (onRefresh) {
           await onRefresh();
@@ -94,13 +99,13 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
       } else {
         setActionMessage({
           type: 'error',
-          text: res?.error || 'تعذر تدوير المفتاح السري للطوق'
+          text: res?.error || tr('تعذر تدوير المفتاح السري للطوق', 'Impossible de renouveler la clé du collier')
         });
       }
     } catch (err) {
       setActionMessage({
         type: 'error',
-        text: err.message || 'حدث خطأ أثناء تدوير المفتاح'
+        text: err.message || tr('حدث خطأ أثناء تدوير المفتاح', 'Erreur lors du renouvellement de la clé')
       });
     } finally {
       setRotatingId(null);
@@ -111,9 +116,9 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
     <div className="content-body">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>أسطول أطواق التتبع ومستشعرات ESP32</h2>
+          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>{tr('أسطول أطواق التتبع ومستشعرات ESP32', 'Flotte de colliers et capteurs ESP32')}</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            إدارة حالة العتاد، فحص البطاريات، واستخراج معرّفات الربط (deviceId و secretKey)
+            {tr('إدارة حالة العتاد، فحص البطاريات، واستخراج معرّفات الربط (deviceId و secretKey)', 'État matériel, niveau de batterie et identifiants d’appairage (deviceId / secretKey)')}
           </p>
         </div>
 
@@ -122,22 +127,22 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
             type="button"
             onClick={handleRefresh}
             className="action-btn"
-            aria-label="فحص إشارات الأطواق الآن"
+            aria-label={tr('فحص إشارات الأطواق الآن', 'Vérifier les signaux maintenant')}
             style={{ minHeight: '44px' }}
           >
             <RotateCw size={16} className={refreshing ? 'spin-icon' : ''} />
-            <span>فحص الإشارات الآن</span>
+            <span>{tr('فحص الإشارات الآن', 'Actualiser signaux')}</span>
           </button>
           {(canAddCow || canPairCollar) && (
             <button
               type="button"
               onClick={() => onAddCowClick && onAddCowClick()}
               className="action-btn action-btn-primary"
-              aria-label="ربط طوق ESP32 جديد"
+              aria-label={tr('ربط طوق ESP32 جديد', 'Associer un nouveau collier ESP32')}
               style={{ minHeight: '44px' }}
             >
               <Plus size={16} />
-              <span>ربط طوق ESP32 جديد</span>
+              <span>{tr('ربط طوق ESP32 جديد', 'Associer collier ESP32')}</span>
             </button>
           )}
         </div>
@@ -163,9 +168,9 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
       <div className="metrics-grid">
         <div className="metric-card">
           <div className="metric-info">
-            <h4>الأطواق النشطة المتصلة</h4>
+            <h4>{tr('الأطواق النشطة المتصلة', 'Colliers actifs connectés')}</h4>
             <div className="metric-value" style={{ color: 'var(--primary)' }}>{onlineCount}</div>
-            <div className="metric-sub">من إجمالي {devices.length} طوق مسجل</div>
+            <div className="metric-sub">{tr(`من إجمالي ${devices.length} طوق مسجل`, `sur ${devices.length} collier(s) enregistré(s)`)}</div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
             <Radio size={24} />
@@ -174,9 +179,9 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
 
         <div className="metric-card">
           <div className="metric-info">
-            <h4>أطواق في وضع الاستعداد / منقطعة</h4>
+            <h4>{tr('أطواق في وضع الاستعداد / منقطعة', 'En veille / Hors ligne')}</h4>
             <div className="metric-value">{standbyCount + offlineCount}</div>
-            <div className="metric-sub">استعداد: {standbyCount} | منقطعة: {offlineCount}</div>
+            <div className="metric-sub">{tr(`استعداد: ${standbyCount} | منقطعة: ${offlineCount}`, `Veille : ${standbyCount} | Hors ligne : ${offlineCount}`)}</div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--cyan-light)', color: 'var(--cyan)' }}>
             <Cpu size={24} />
@@ -185,9 +190,9 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
 
         <div className="metric-card">
           <div className="metric-info">
-            <h4>بطاريات تتطلب شحن</h4>
+            <h4>{tr('بطاريات تتطلب شحن', 'Batteries faibles')}</h4>
             <div className="metric-value" style={{ color: 'var(--warning)' }}>{lowBatteryCount}</div>
-            <div className="metric-sub">أقل من 20% شحن</div>
+            <div className="metric-sub">{tr('أقل من 20% شحن', 'Moins de 20% de charge')}</div>
           </div>
           <div className="metric-icon-box" style={{ background: 'var(--warning-light)', color: 'var(--warning)' }}>
             <Battery size={24} />
@@ -199,14 +204,14 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: '16px' }}>
         {devices.map((device) => {
           const collarId = device.deviceId || device.id;
-          const macLabel = device.macAddress || device.mac || 'غير مسجل';
+          const macLabel = device.macAddress || device.mac || tr('غير مسجل', 'Non renseignée');
           const rssiLabel = device.rssi !== undefined && device.rssi !== null
             ? `${device.rssi} dBm`
-            : (device.signal || 'غير متاح');
+            : (device.signal || tr('غير متاح', 'N/D'));
           const batteryVal = (device.battery !== undefined && device.battery !== null) ? device.battery : null;
           const cowLabel = device.assignedCowTag
             ? `${device.assignedCowTag}${device.assignedCowName ? ` (${device.assignedCowName})` : ''}`
-            : (device.cowTag || 'غير مقترنة');
+            : (device.cowTag || tr('غير مقترنة', 'Non associée'));
           const isRevealed = Boolean(revealedKeys[device.id]);
 
           return (
@@ -257,15 +262,15 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                     flexShrink: 0
                   }}
                 >
-                  {device.status === 'online' ? 'متصل وبث حي' : device.status === 'offline' ? 'منقطع' : 'استعداد'}
+                  {device.status === 'online' ? tr('متصل وبث حي', 'En ligne') : device.status === 'offline' ? tr('منقطع', 'Hors ligne') : tr('استعداد', 'En veille')}
                 </span>
               </div>
 
               <div style={{ fontSize: '13px', background: 'var(--surface-subtle)', padding: '10px', borderRadius: 'var(--radius-sm)' }}>
-                <div>البقرة المقترنة: <strong>{cowLabel}</strong></div>
+                <div>{tr('البقرة المقترنة:', 'Vache associée :')} <strong>{cowLabel}</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', gap: '8px', flexWrap: 'wrap' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Wifi size={14} color="var(--primary)" /> الإشارة: {rssiLabel}
+                    <Wifi size={14} color="var(--primary)" /> {tr('الإشارة:', 'Signal :')} {rssiLabel}
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: batteryVal !== null && batteryVal < 20 ? 'var(--warning)' : 'inherit' }}>
                     <Battery size={14} /> {batteryVal !== null ? `${batteryVal}%` : '—'}
@@ -375,8 +380,8 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: 'var(--text-dim)', gap: '8px', flexWrap: 'wrap' }}>
-                <span>إصدار الفيرموير: {device.firmware || 'v2.4-mesh'}</span>
-                <span>آخر اتصال: {device.lastSeen || device.lastPing || 'منذ دقيقة'}</span>
+                <span>{tr('إصدار الفيرموير:', 'Firmware :')} {device.firmware || 'v2.1-wifi-mqtt'}</span>
+                <span>{tr('آخر اتصال:', 'Dernière vue :')} {device.lastSeen || device.lastPing || tr('منذ دقيقة', 'il y a 1 min')}</span>
               </div>
             </div>
           );

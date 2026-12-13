@@ -11,6 +11,7 @@ import db, { logAudit } from '../database.js';
 import { hasPermission } from '../auth/permissions.js';
 
 const SLIDING_SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours sliding window
+const SLIDING_RENEW_THRESHOLD_MS = 5 * 60 * 1000; // لا نكتب في قاعدة البيانات أكثر من مرة كل 5 دقائق لكل جلسة
 export const ABSOLUTE_SESSION_MAX_MS = 7 * 24 * 60 * 60 * 1000; // 7 days absolute cap
 const ALLOWED_RESOURCE_TABLES = new Set([
   'cows',
@@ -113,12 +114,15 @@ export function requireAuth(req, res, next) {
   }
 
   // تجديد انزلاقي للجلسة (Sliding Window Renewal)
-  const newExpiresAt = new Date(now + SLIDING_SESSION_MS).toISOString();
-  db.prepare(`
-    UPDATE sessions 
-    SET expires_at = ?, last_seen_at = CURRENT_TIMESTAMP 
-    WHERE id = ?
-  `).run(newExpiresAt, sessionRow.session_id);
+  // كان يُنفَّذ UPDATE عند كل طلب API (ضغط كتابة غير ضروري على SQLite)؛ نجدّد فقط عند مرور 5 دقائق
+  if (now + SLIDING_SESSION_MS - sessionExpires >= SLIDING_RENEW_THRESHOLD_MS) {
+    const newExpiresAt = new Date(now + SLIDING_SESSION_MS).toISOString();
+    db.prepare(`
+      UPDATE sessions 
+      SET expires_at = ?, last_seen_at = CURRENT_TIMESTAMP 
+      WHERE id = ?
+    `).run(newExpiresAt, sessionRow.session_id);
+  }
 
   // إلحاق بيانات المستخدم والجلسة بالطلب
   req.user = {

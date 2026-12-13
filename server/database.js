@@ -1,7 +1,9 @@
 import Database from 'better-sqlite3';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import crypto from 'crypto';
+import os from 'os';
 import dotenv from 'dotenv';
 import { hashPassword } from './auth/passwords.js';
 
@@ -10,14 +12,30 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Database path in server directory
-const dbPath = path.join(__dirname, 'cowmonitor.db');
+// Database path (supports DB_PATH env var for Synology NAS / Docker persistent volume)
+// 🧪 في بيئة الاختبار نستخدم قاعدة مؤقتة معزولة دائماً: كانت الاختبارات تكتب في server/cowmonitor.db الحقيقية
+// وتترك فيها حسابات مدراء نظام بكلمات مرور معروفة (admin@e2e.com ...) وأجهزة وتنبيهات وهمية.
+let dbPath;
+if (process.env.DB_PATH) {
+  dbPath = path.resolve(process.env.DB_PATH);
+} else if (process.env.NODE_ENV === 'test') {
+  dbPath = path.join(os.tmpdir(), `cowmonitor-test-${process.pid}-${Date.now()}.db`);
+  process.on('exit', () => {
+    for (const suffix of ['', '-wal', '-shm', '-journal']) {
+      try { fs.unlinkSync(dbPath + suffix); } catch { /* ignore */ }
+    }
+  });
+} else {
+  dbPath = path.join(__dirname, 'cowmonitor.db');
+}
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 const db = new Database(dbPath);
 
 // Enable WAL mode (Write-Ahead Logging) for high-concurrency IoT writes (100k+ writes/sec)
 db.pragma('journal_mode = WAL');
 db.pragma('synchronous = NORMAL');
 db.pragma('foreign_keys = ON');
+db.pragma('busy_timeout = 5000'); // انتظار قفل SQLite حتى 5 ثوانٍ بدل فشل فوري SQLITE_BUSY
 
 export function initDatabase() {
   db.exec(`
@@ -139,6 +157,7 @@ export function initDatabase() {
       collar_battery INTEGER DEFAULT 100,
       signal_rssi INTEGER DEFAULT -60,
       temperature REAL DEFAULT 38.5,
+      ambient_temperature REAL DEFAULT NULL,
       rumination INTEGER DEFAULT 450,
       activity_index INTEGER DEFAULT 100,
       health_score INTEGER DEFAULT 95,
@@ -173,6 +192,7 @@ export function initDatabase() {
       cow_id TEXT,
       device_id TEXT NOT NULL,
       temperature REAL NOT NULL,
+      ambient_temperature REAL DEFAULT NULL,
       rumination INTEGER,
       activity_index INTEGER,
       battery INTEGER,
@@ -621,6 +641,15 @@ export function initDatabase() {
     console.error('telemetry_records migration notice:', err.message);
   }
 
+  // Safe migration for dual temperature sensors (MLX90614 body temp + DS18B20 ambient/skin temp)
+  for (const tbl of ['cows', 'telemetry_records']) {
+    try {
+      db.prepare(`ALTER TABLE ${tbl} ADD COLUMN ambient_temperature REAL DEFAULT NULL`).run();
+    } catch {
+      // Column already exists
+    }
+  }
+
   // Ensure all existing devices have a unique strong secret_key
   const devicesWithoutSecret = db.prepare("SELECT id, device_id FROM devices WHERE secret_key IS NULL OR secret_key = ''").all();
   const updateDeviceSecret = db.prepare('UPDATE devices SET secret_key = ? WHERE id = ?');
@@ -749,6 +778,9 @@ export function initDatabase() {
 }
 
 function seedInitialData() {
+  // 🚫 لا بيانات تجريبية في الإنتاج: كانت قاعدة جديدة تُملأ ببقرات وتنبيهات وهمية (وأجهزة بمفاتيح عشوائية)
+  // تظهر للمزارع الحقيقي كأنها بياناته. للتفعيل الصريح (عروض/تجارب): SEED_DEMO_DATA=1
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO_DATA !== '1') return;
   const checkCows = db.prepare('SELECT COUNT(*) as count FROM cows').get();
   if (checkCows.count > 0) return;
 

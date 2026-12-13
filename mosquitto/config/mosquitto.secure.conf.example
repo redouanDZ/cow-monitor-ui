@@ -1,0 +1,13 @@
+# إعداد آمن لـ Mosquitto (مصادقة إلزامية). للاستخدام:
+#   1) أنشئ ملف كلمات المرور (مرة واحدة):
+#        docker run --rm -it -v "$PWD/mosquitto/config:/mosquitto/config" eclipse-mosquitto:2 \
+#          mosquitto_passwd -c /mosquitto/config/passwd collar_gateway
+#      (أضف مستخدماً للخادم:  mosquitto_passwd /mosquitto/config/passwd cowmonitor_server)
+#   2) انسخ هذا الملف فوق mosquitto.conf
+#   3) ضع MQTT_USERNAME / MQTT_PASSWORD (للخادم) في .env، وMQTT_USER / MQTT_PASS في secrets.h للطوق
+listener 1883 0.0.0.0
+allow_anonymous false
+password_file /mosquitto/config/passwd
+persistence true
+persistence_location /mosquitto/data/
+log_dest stdout

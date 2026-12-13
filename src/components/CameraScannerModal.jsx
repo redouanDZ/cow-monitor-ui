@@ -3,8 +3,10 @@ import { Html5Qrcode } from 'html5-qrcode';
 import { X, Camera, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { sound } from '../services/soundAlerts';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import { useLanguage } from '../context/useLanguage';
 
 export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
+  const { dir, tr } = useLanguage();
   const modalRef = useRef(null);
   const [errorMsg, setErrorMsg] = useState(null);
   const [notFoundMsg, setNotFoundMsg] = useState(null);
@@ -84,11 +86,14 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
       }, 700);
     } else {
       // In-UI notification instead of blocking alert()
-      setNotFoundMsg(`تم مسح الكود: "${rawText}"، لكن لم يتم العثور على بقرة مسجلة بهذا الرقم.`);
+      setNotFoundMsg(tr(
+        `تم مسح الكود: "${rawText}"، لكن لم يتم العثور على بقرة مسجلة بهذا الرقم.`,
+        `Code scanné : « ${rawText} », aucune vache trouvée avec ce numéro.`
+      ));
       if (notFoundTimeoutRef.current) clearTimeout(notFoundTimeoutRef.current);
       notFoundTimeoutRef.current = setTimeout(() => setNotFoundMsg(null), 5000);
     }
-  }, [safeStopScanner]);
+  }, [safeStopScanner, tr]);
 
   useEffect(() => {
     const readerId = "cow-qr-reader";
@@ -131,7 +136,10 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
       } catch (err) {
         if (!isCancelled) {
           console.warn("Camera start failed, showing fallback:", err);
-          setErrorMsg("تعذر فتح الكاميرا (يرجى السماح بالوصول للكاميرا أو استخدام الاختيار السريع أدناه).");
+          setErrorMsg(tr(
+            "تعذر فتح الكاميرا (يرجى السماح بالوصول للكاميرا أو استخدام الاختيار السريع أدناه).",
+            "Impossible d’ouvrir la caméra (autorisez l’accès ou utilisez la sélection rapide ci-dessous)."
+          ));
         }
       }
     }
@@ -145,7 +153,7 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
       if (notFoundTimeoutRef.current) clearTimeout(notFoundTimeoutRef.current);
       safeStopScanner();
     };
-  }, [handleTagDetected, safeStopScanner]);
+  }, [handleTagDetected, safeStopScanner, tr]);
 
   const handleManualSelect = async (cow) => {
     if (selectTimeoutRef.current) {
@@ -171,21 +179,21 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
         aria-labelledby="camera-scanner-title"
         className="modal-content" 
         onClick={(e) => e.stopPropagation()} 
-        style={{ maxWidth: '480px', textAlign: 'center', padding: '24px', direction: 'rtl' }}
+        style={{ maxWidth: '480px', textAlign: 'center', padding: '24px', direction: dir }}
       >
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)' }}>
             <Camera size={22} />
             <h3 id="camera-scanner-title" style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>
-              ماسح قرط البقرة الميداني (QR / Barcode)
+              {tr('ماسح قرط البقرة الميداني (QR / Barcode)', 'Scanner de boucle (QR / Code-barres)')}
             </h3>
           </div>
           <button 
             type="button"
             onClick={handleClose} 
             className="action-btn" 
-            aria-label="إغلاق النافذة"
+            aria-label={tr('إغلاق النافذة', 'Fermer')}
             style={{ minHeight: '44px', minWidth: '44px', padding: '10px' }}
           >
             <X size={20} />
@@ -193,7 +201,7 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
         </div>
 
         <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
-          وجّه كاميرا الهاتف نحو قرط أذن البقرة لمسح الرمز وفتح ملفها الحيوي 360° فوراً.
+          {tr('وجّه كاميرا الهاتف نحو قرط أذن البقرة لمسح الرمز وفتح ملفها الحيوي 360° فوراً.', 'Pointez la caméra vers la boucle pour ouvrir instantanément la fiche 360°.')}
         </p>
 
         {/* Camera Video Viewport */}
@@ -228,7 +236,7 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
               zIndex: 10
             }}>
               <CheckCircle2 size={20} />
-              <span>تم التعرف: {scannedResult}</span>
+              <span>{tr('تم التعرف:', 'Identifié :')} {scannedResult}</span>
             </div>
           )}
         </div>
@@ -277,7 +285,7 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
         {/* Quick Fallback Tags Picker */}
         <div style={{ marginTop: '20px', borderTop: '1px solid var(--border-card)', paddingTop: '16px' }}>
           <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-dim)', marginBottom: '10px' }}>
-            أو اختر بقرة من الحظيرة مباشرة للمعاينة:
+            {tr('أو اختر بقرة من الحظيرة مباشرة للمعاينة:', 'Ou sélectionnez directement une vache :')}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
             {cows.slice(0, 5).map(cow => (

@@ -43,3 +43,6 @@ playwright-report/
 test-results/
 coverage/
 .vercel/
+
+# Generated per-collar firmware bundles (contain secrets)
+hardware/generated/

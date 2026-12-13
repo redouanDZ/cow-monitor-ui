@@ -218,6 +218,11 @@ body {
   transition: background-color var(--transition-normal), color var(--transition-normal);
 }
 
+html[dir="ltr"] body {
+  font-family: var(--font-latin);
+  direction: ltr;
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 7px;

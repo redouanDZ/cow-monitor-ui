@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Lock, Mail, Eye, EyeOff, LogIn, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, Eye, EyeOff, LogIn, AlertCircle, ShieldCheck, Languages } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import { useLanguage } from '../context/useLanguage';
 import BrandLogo from './BrandLogo';
 
 export default function LoginView() {
   const { login } = useAuth();
+  const { lang, dir, toggleLang, tr } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -14,7 +16,7 @@ export default function LoginView() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email || !password) {
-      setError('يرجى إدخال البريد الإلكتروني وكلمة المرور');
+      setError(tr('يرجى إدخال البريد الإلكتروني وكلمة المرور', 'Veuillez saisir votre e-mail et votre mot de passe'));
       return;
     }
 
@@ -23,10 +25,10 @@ export default function LoginView() {
       setError('');
       const res = await login(email, password);
       if (!res.success) {
-        setError(res.error || 'البريد الإلكتروني أو كلمة المرور غير صحيحة');
+        setError(res.error || tr('البريد الإلكتروني أو كلمة المرور غير صحيحة', 'E-mail ou mot de passe incorrect'));
       }
     } catch {
-      setError('حدث خطأ أثناء محاولة تسجيل الدخول');
+      setError(tr('حدث خطأ أثناء محاولة تسجيل الدخول', 'Erreur lors de la tentative de connexion'));
     } finally {
       setLoading(false);
     }
@@ -40,7 +42,7 @@ export default function LoginView() {
       justifyContent: 'center',
       background: 'var(--bg-app)',
       padding: '20px',
-      direction: 'rtl'
+      direction: dir
     }}>
       <div style={{
         width: '100%',
@@ -49,15 +51,37 @@ export default function LoginView() {
         borderRadius: '24px',
         padding: '36px 32px',
         boxShadow: 'var(--shadow-lg)',
-        border: '1px solid var(--border-card)'
+        border: '1px solid var(--border-card)',
+        position: 'relative'
       }}>
+        <button
+          type="button"
+          onClick={toggleLang}
+          className="action-btn"
+          aria-label={tr('تبديل اللغة إلى الفرنسية', 'Passer en arabe')}
+          style={{
+            position: 'absolute',
+            top: '16px',
+            insetInlineEnd: '16px',
+            minHeight: '36px',
+            padding: '6px 12px',
+            fontSize: '12px',
+            fontWeight: '800',
+            fontFamily: 'var(--font-latin)',
+            gap: '6px'
+          }}
+        >
+          <Languages size={15} />
+          <span>{lang === 'ar' ? 'FR' : 'AR'}</span>
+        </button>
+
         {/* Brand Header */}
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
           <h1 style={{ margin: '0 0 10px 0', display: 'flex', justifyContent: 'center' }}>
             <BrandLogo variant="lockup" size={74} wordmarkWidth={210} label="BOVIMOOVE" />
           </h1>
           <p style={{ fontSize: '13px', color: 'var(--text-dim)', margin: 0, fontWeight: '600' }}>
-            منظومة الرعاية الذكية والمراقبة الحيوية لقطعان الأبقار
+            {tr('منظومة الرعاية الذكية والمراقبة الحيوية لقطعان الأبقار', 'Système intelligent de surveillance biométrique du troupeau')}
           </p>
         </div>
 
@@ -85,7 +109,7 @@ export default function LoginView() {
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <div>
             <label htmlFor="login-email" style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '8px' }}>
-              البريد الإلكتروني
+              {tr('البريد الإلكتروني', 'Adresse e-mail')}
             </label>
             <div style={{ position: 'relative' }}>
               <input
@@ -110,16 +134,18 @@ export default function LoginView() {
                   outline: 'none',
                   transition: 'all 0.2s',
                   direction: 'ltr',
-                  textAlign: 'right'
+                  textAlign: lang === 'fr' ? 'left' : 'right',
+                  paddingInlineStart: '40px',
+                  paddingInlineEnd: '14px'
                 }}
               />
-              <Mail size={18} color="var(--text-dim)" style={{ position: 'absolute', right: '14px', top: '14px', pointerEvents: 'none' }} />
+              <Mail size={18} color="var(--text-dim)" style={{ position: 'absolute', insetInlineStart: '14px', top: '14px', pointerEvents: 'none' }} />
             </div>
           </div>
 
           <div>
             <label htmlFor="login-password" style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '8px' }}>
-              كلمة المرور
+              {tr('كلمة المرور', 'Mot de passe')}
             </label>
             <div style={{ position: 'relative' }}>
               <input
@@ -143,17 +169,17 @@ export default function LoginView() {
                   outline: 'none',
                   transition: 'all 0.2s',
                   direction: 'ltr',
-                  textAlign: 'right'
+                  textAlign: lang === 'fr' ? 'left' : 'right'
                 }}
               />
-              <Lock size={18} color="var(--text-dim)" style={{ position: 'absolute', right: '14px', top: '14px', pointerEvents: 'none' }} />
+              <Lock size={18} color="var(--text-dim)" style={{ position: 'absolute', insetInlineStart: '14px', top: '14px', pointerEvents: 'none' }} />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                aria-label={showPassword ? tr('إخفاء كلمة المرور', 'Masquer le mot de passe') : tr('إظهار كلمة المرور', 'Afficher le mot de passe')}
                 style={{
                   position: 'absolute',
-                  left: '8px',
+                  insetInlineEnd: '8px',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   background: 'none',
@@ -194,13 +220,13 @@ export default function LoginView() {
             }}
           >
             <LogIn size={18} />
-            <span>{loading ? 'جاري التحقق والمصادقة...' : 'دخول إلى المنظومة'}</span>
+            <span>{loading ? tr('جاري التحقق والمصادقة...', 'Vérification en cours...') : tr('دخول إلى المنظومة', 'Se connecter')}</span>
           </button>
         </form>
 
         <div style={{ marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: 'var(--text-dim)', fontSize: '11px' }}>
           <ShieldCheck size={14} color="var(--primary)" />
-          <span>محمي بتشفير scrypt وكوكيز HTTP-Only الآمنة ضد CSRF</span>
+          <span>{tr('محمي بتشفير scrypt وكوكيز HTTP-Only الآمنة ضد CSRF', 'Protégé par scrypt et cookies HTTP-Only anti-CSRF')}</span>
         </div>
       </div>
     </div>

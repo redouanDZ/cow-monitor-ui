@@ -17,8 +17,6 @@ import { requireAuth, requireFarmMember, requirePermission } from '../middleware
 import { getUserPermissionsList, hasPermission, PERMISSIONS } from '../auth/permissions.js';
 import { handleRouteError } from '../middleware/validation.js';
 
-const router = express.Router();
-
 // Memory store for brute-force login rate limiting per IP and per Email
 const loginRateLimitMap = new Map();
 const LOGIN_RATE_LIMIT_MS = 60000; // 1 minute window
@@ -27,6 +25,19 @@ const MAX_LOGIN_ATTEMPTS_PER_MIN = 10;
 export function clearLoginRateLimits() {
   loginRateLimitMap.clear();
 }
+
+const MAX_LOGIN_RATE_KEYS = 10000;
+
+// تنظيف دوري: يمنع تضخم الذاكرة عند محاولات دخول ببريد عشوائي كثير (DoS ذاكرة)
+const loginRateCleanup = setInterval(() => {
+  const now = Date.now();
+  for (const [key, history] of loginRateLimitMap.entries()) {
+    if (!history.length || now - history[history.length - 1] >= LOGIN_RATE_LIMIT_MS) {
+      loginRateLimitMap.delete(key);
+    }
+  }
+}, 60 * 1000);
+loginRateCleanup.unref();
 
 function checkLoginRateLimit(key) {
   if (process.env.NODE_ENV !== 'production' && process.env.RATE_LIMIT_DISABLED === '1') {
@@ -39,6 +50,10 @@ function checkLoginRateLimit(key) {
     return false;
   }
   validHistory.push(now);
+  if (!loginRateLimitMap.has(key) && loginRateLimitMap.size >= MAX_LOGIN_RATE_KEYS) {
+    const oldest = loginRateLimitMap.keys().next().value;
+    if (oldest !== undefined) loginRateLimitMap.delete(oldest);
+  }
   loginRateLimitMap.set(key, validHistory);
   return true;
 }
@@ -46,7 +61,9 @@ function checkLoginRateLimit(key) {
 // Cookie Options Helper
 function getSessionCookieOptions() {
   const isProd = process.env.NODE_ENV === 'production';
-  const sameSiteConfig = (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase();
+  const rawSameSite = (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase();
+  // قيمة غير صالحة كانت تُسقط تسجيل الدخول بخطأ 500؛ نعود للقيمة الآمنة الافتراضية
+  const sameSiteConfig = ['lax', 'strict', 'none'].includes(rawSameSite) ? rawSameSite : 'lax';
   const envSecure = process.env.COOKIE_SECURE;
   let secure = isProd;
   if (envSecure === 'true') secure = true;
@@ -67,6 +84,8 @@ function getClearCookieOptions() {
 }
 
 export function createAuthRouter(onLogout = null) {
+  const router = express.Router();
+
   // 1. POST /api/auth/login - تسجيل الدخول
   router.post('/login', async (req, res) => {
     try {
@@ -119,7 +138,9 @@ export function createAuthRouter(onLogout = null) {
       const isPasswordMatch = await verifyPassword(password, user.password_hash);
 
       if (!isPasswordMatch) {
-        const failedAttempts = (user.failed_attempts || 0) + 1;
+        // بعد انتهاء مدة القفل يبدأ العدّاد من الصفر؛ وإلا يُقفل الحساب من جديد عند أول خطأ واحد
+        const lockExpired = Boolean(user.locked_until) && new Date(user.locked_until).getTime() <= now;
+        const failedAttempts = (lockExpired ? 0 : (user.failed_attempts || 0)) + 1;
         let lockedUntil = null;
         if (failedAttempts >= 5) {
           lockedUntil = new Date(now + 15 * 60 * 1000).toISOString();
@@ -323,6 +344,10 @@ export function createAuthRouter(onLogout = null) {
   // 6. POST /api/auth/change-password - تغيير كلمة المرور
   router.post('/change-password', requireAuth, async (req, res) => {
     try {
+      // منع تخمين كلمة المرور الحالية بجلسة مسروقة (بدون قفل الحساب)
+      if (!checkLoginRateLimit(`chpw:${req.user.id}`)) {
+        return res.status(429).json({ success: false, error: 'محاولات كثيرة جداً، يرجى الانتظار دقيقة' });
+      }
       const { currentPassword, newPassword } = req.body || {};
 
       if (!currentPassword || !newPassword || typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
@@ -508,7 +533,9 @@ export function createAuthRouter(onLogout = null) {
 
       let userId = existingUser ? existingUser.id : `usr-${crypto.randomUUID()}`;
       let conflictRace = false;
+      let lastOwnerConflict = false;
 
+      try {
       db.transaction(() => {
         // وسم الدعوة ذرياً لمنع قبولها مرتين بالتوازي
         const markRes = db.prepare(
@@ -526,6 +553,16 @@ export function createAuthRouter(onLogout = null) {
           `).run(userId, invite.email, cleanName, newPasswordHash);
         }
 
+        // 🛡️ منع تخفيض رتبة المالك الأخير عبر دعوة تستهدف بريده (الـ upsert أدناه يستبدل الدور)
+        const prevMembership = db.prepare('SELECT role FROM memberships WHERE user_id = ? AND farm_id = ?').get(userId, invite.farm_id);
+        if (prevMembership?.role === 'owner' && invite.role !== 'owner') {
+          const owners = db.prepare("SELECT COUNT(*) AS c FROM memberships WHERE farm_id = ? AND role = 'owner'").get(invite.farm_id).c;
+          if (owners <= 1) {
+            lastOwnerConflict = true;
+            throw new Error('LAST_OWNER_PROTECTED');
+          }
+        }
+
         // إضافة العضوية في المزرعة
         db.prepare(`
           INSERT INTO memberships (user_id, farm_id, role)
@@ -533,6 +570,13 @@ export function createAuthRouter(onLogout = null) {
           ON CONFLICT(user_id, farm_id) DO UPDATE SET role = excluded.role
         `).run(userId, invite.farm_id, invite.role);
       })();
+      } catch (txErr) {
+        if (!lastOwnerConflict) throw txErr;
+      }
+
+      if (lastOwnerConflict) {
+        return res.status(409).json({ success: false, error: 'لا يمكن تخفيض رتبة المالك الأخير للمزرعة عبر دعوة' });
+      }
 
       if (conflictRace) {
         return res.status(409).json({ success: false, error: 'تم قبول رابط الدعوة مسبقاً' });
