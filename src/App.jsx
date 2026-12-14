@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import './App.css';
 import { 
   mockFarmStats, 
@@ -60,6 +60,9 @@ export default function App() {
     switchFarm 
   } = useAuth();
   const { lang, dir, toggleLang, tr } = useLanguage();
+  // مرجع لأحدث دالة ترجمة: يُستعمل داخل effect جلب البيانات دون أن يُعاد الجلب عند تبديل اللغة
+  const trRef = useRef(tr);
+  useEffect(() => { trRef.current = tr; }, [tr]);
 
   const [activeTab, setActiveTab] = useState('farmer'); // Default to Farmer View
   const [cows, setCows] = useState(() => isMockEnabled ? mockCows : []);
@@ -129,7 +132,7 @@ export default function App() {
         if (ignore) return;
         setBackendError(null);
         if (!isMockEnabled && (fStats === null || fetchedCows === null)) {
-          setBackendError('تعذر الاتصال بالخادم، يرجى التأكد من تشغيل خادم BOVIMOOVE');
+          setBackendError(trRef.current('تعذر الاتصال بالخادم، يرجى التأكد من تشغيل خادم BOVIMOOVE', 'Impossible de joindre le serveur. Vérifiez que le backend BOVIMOOVE est démarré'));
           return;
         }
 
@@ -139,7 +142,7 @@ export default function App() {
         if (fetchedDevices !== null) setDevices(fetchedDevices);
       } catch (err) {
         if (!ignore && !isMockEnabled) {
-          setBackendError('تعذر الاتصال بالخادم: ' + (err.message || 'خطأ في الاتصال'));
+          setBackendError(trRef.current('تعذر الاتصال بالخادم: ', 'Impossible de joindre le serveur : ') + (err.message || trRef.current('خطأ في الاتصال', 'Erreur de connexion')));
         }
       } finally {
         if (!ignore) {
@@ -249,7 +252,7 @@ export default function App() {
       await loadBackendData();
       return res;
     }
-    return res || { success: false, error: 'تعذر الاتصال بالخادم' };
+    return res || { success: false, error: tr('تعذر الاتصال بالخادم', 'Impossible de joindre le serveur') };
   };
 
   const handleFarmSwitch = async (e) => {
@@ -290,7 +293,7 @@ export default function App() {
       }}>
         <BrandLogo variant="mark" size={56} label="" />
         <p style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-muted)' }}>
-          جاري تهيئة منظومة BOVIMOOVE...
+          {tr('جاري تهيئة منظومة BOVIMOOVE...', 'Initialisation du système BOVIMOOVE...')}
         </p>
       </div>
     );

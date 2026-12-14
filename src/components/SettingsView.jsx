@@ -161,10 +161,10 @@ export default function SettingsView({ farmStats, onRefresh }) {
         const id = setTimeout(() => setSaved(false), 2500);
         timersRef.current.push(id);
       } else {
-        setErrorMsg(res?.error || 'تعذر حفظ الإعدادات في الخادم');
+        setErrorMsg(res?.error || tr('تعذر حفظ الإعدادات في الخادم', 'Impossible d’enregistrer les paramètres sur le serveur'));
       }
     } catch (err) {
-      setErrorMsg(err.message || 'حدث خطأ أثناء حفظ الإعدادات');
+      setErrorMsg(err.message || tr('حدث خطأ أثناء حفظ الإعدادات', 'Erreur lors de l’enregistrement des paramètres'));
     } finally {
       setIsSaving(false);
     }
@@ -179,10 +179,10 @@ export default function SettingsView({ farmStats, onRefresh }) {
       if (res && res.success) {
         setInviteResult(res);
       } else {
-        setInviteError(res?.error || 'تعذر إنشاء رابط الدعوة');
+        setInviteError(res?.error || tr('تعذر إنشاء رابط الدعوة', 'Impossible de créer le lien d’invitation'));
       }
     } catch (err) {
-      setInviteError(err.message || 'حدث خطأ أثناء إرسال الدعوة');
+      setInviteError(err.message || tr('حدث خطأ أثناء إرسال الدعوة', 'Erreur lors de l’envoi de l’invitation'));
     }
   };
 
@@ -195,7 +195,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
       const id = setTimeout(() => setCopied(false), 2500);
       timersRef.current.push(id);
     } catch {
-      setInviteError('تعذر النسخ التلقائي إلى الحافظة، يرجى النسخ يدوياً');
+      setInviteError(tr('تعذر النسخ التلقائي إلى الحافظة، يرجى النسخ يدوياً', 'Copie automatique impossible, veuillez copier manuellement'));
     }
   };
 
@@ -205,24 +205,24 @@ export default function SettingsView({ farmStats, onRefresh }) {
       if (res && res.success) {
         setMembers(prev => prev.map(m => m.userId === userId ? { ...m, role: newRole } : m));
       } else {
-        alert(res?.error || 'تعذر تحديث دور العضو');
+        alert(res?.error || tr('تعذر تحديث دور العضو', 'Impossible de mettre à jour le rôle du membre'));
       }
     } catch (err) {
-      alert(err.message || 'خطأ أثناء تحديث الدور');
+      alert(err.message || tr('خطأ أثناء تحديث الدور', 'Erreur lors de la mise à jour du rôle'));
     }
   };
 
   const handleRemoveMember = async (userId) => {
-    if (!window.confirm('هل أنت متأكد من رغبتك في إزالة هذا العضو من المزرعة؟')) return;
+    if (!window.confirm(tr('هل أنت متأكد من رغبتك في إزالة هذا العضو من المزرعة؟', 'Êtes-vous sûr de vouloir retirer ce membre de la ferme ?'))) return;
     try {
       const res = await api.removeMember(userId);
       if (res && res.success) {
         setMembers(prev => prev.filter(m => m.userId !== userId));
       } else {
-        alert(res?.error || 'تعذر إزالة العضو');
+        alert(res?.error || tr('تعذر إزالة العضو', 'Impossible de retirer le membre'));
       }
     } catch (err) {
-      alert(err.message || 'خطأ أثناء حذف العضو');
+      alert(err.message || tr('خطأ أثناء حذف العضو', 'Erreur lors de la suppression du membre'));
     }
   };
 
@@ -306,7 +306,10 @@ export default function SettingsView({ farmStats, onRefresh }) {
         <form onSubmit={handleSaveSettings} className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {!canEditSettings && (
             <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'var(--info-light)', border: '1px solid var(--info-border)', color: 'var(--info-text)', fontSize: '13px', fontWeight: '600' }}>
-              دورك الحالي ({role === 'vet' ? 'طبيب بيطري' : 'مزارع'}) يتيح لك الاطلاع على العتبات فقط. تعديل الإعدادات متاح لمالك المزرعة حصراً.
+              {tr(
+                `دورك الحالي (${role === 'vet' ? 'طبيب بيطري' : 'مزارع'}) يتيح لك الاطلاع على العتبات فقط. تعديل الإعدادات متاح لمالك المزرعة حصراً.`,
+                `Votre rôle actuel (${role === 'vet' ? 'Vétérinaire' : 'Éleveur'}) vous permet uniquement de consulter les seuils. La modification des paramètres est réservée au propriétaire de la ferme.`
+              )}
             </div>
           )}
 
@@ -364,7 +367,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
                   disabled={!canEditSettings}
                   style={{ width: '100%', cursor: canEditSettings ? 'pointer' : 'not-allowed' }}
                 />
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>المعدل الطبيعي للأبقار: 38.0°C إلى 39.2°C.</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{tr('المعدل الطبيعي للأبقار: 38.0°C إلى 39.2°C.', 'Plage normale chez la vache : 38,0 °C à 39,2 °C.')}</span>
               </div>
 
               <div>
@@ -385,7 +388,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
                   disabled={!canEditSettings}
                   style={{ width: '100%', cursor: canEditSettings ? 'pointer' : 'not-allowed' }}
                 />
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>مؤشر الحركة الطبيعي للأبقار: 80 إلى 140 نقطة؛ الهبوط دون 60 يشير لخمول أو عرج.</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{tr('مؤشر الحركة الطبيعي للأبقار: 80 إلى 140 نقطة؛ الهبوط دون 60 يشير لخمول أو عرج.', 'Indice d’activité normal : 80 à 140 points ; une baisse sous 60 indique une léthargie ou une boiterie.')}</span>
               </div>
             </div>
           </div>
@@ -629,37 +632,37 @@ export default function SettingsView({ farmStats, onRefresh }) {
                 <tbody>
                   {members.map(m => (
                     <tr key={m.userId} style={{ borderBottom: '1px solid var(--border-subtle)', fontSize: '13px' }}>
-                      <td data-label="العضو" className="settings-table-cell font-bold">
+                      <td data-label={tr('العضو', 'Membre')} className="settings-table-cell font-bold">
                         {m.name}
                       </td>
-                      <td data-label="البريد الإلكتروني" className="settings-table-cell text-muted">
+                      <td data-label={tr('البريد الإلكتروني', 'E-mail')} className="settings-table-cell text-muted">
                         {m.email}
                       </td>
-                      <td data-label="الدور الحالي" className="settings-table-cell">
+                      <td data-label={tr('الدور الحالي', 'Rôle actuel')} className="settings-table-cell">
                         {canManageTeam ? (
                           <select
                             value={m.role}
                             onChange={(e) => handleRoleChange(m.userId, e.target.value)}
-                            aria-label={`تغيير دور العضو ${m.name}`}
+                            aria-label={`${tr('تغيير دور العضو', 'Changer le rôle du membre')} ${m.name}`}
                             style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--border-card)', fontSize: '12px', fontWeight: '700', minHeight: '38px' }}
                           >
-                            <option value="owner">مالك المزرعة (Owner)</option>
-                            <option value="vet">طبيب بيطري (Vet)</option>
-                            <option value="farmer">مزارع (Farmer)</option>
+                            <option value="owner">{tr('مالك المزرعة (Owner)', 'Propriétaire de la ferme (Owner)')}</option>
+                            <option value="vet">{tr('طبيب بيطري (Vet)', 'Vétérinaire (Vet)')}</option>
+                            <option value="farmer">{tr('مزارع (Farmer)', 'Éleveur (Farmer)')}</option>
                           </select>
                         ) : (
                           getRoleBadge(m.role)
                         )}
                       </td>
-                      <td data-label="تاريخ الانضمام" className="settings-table-cell text-dim" style={{ fontSize: '12px' }}>
-                        {m.joinedAt ? m.joinedAt.split(' ')[0] : 'سابقاً'}
+                      <td data-label={tr('تاريخ الانضمام', 'Date d’ajout')} className="settings-table-cell text-dim" style={{ fontSize: '12px' }}>
+                        {m.joinedAt ? m.joinedAt.split(' ')[0] : tr('سابقاً', 'Auparavant')}
                       </td>
                       {canManageTeam && (
-                        <td data-label="الإجراءات" className="settings-table-cell">
+                        <td data-label={tr('الإجراءات', 'Actions')} className="settings-table-cell">
                           <button
                             type="button"
                             onClick={() => handleRemoveMember(m.userId)}
-                            aria-label={`إزالة العضو ${m.name}`}
+                            aria-label={`${tr('إزالة العضو', 'Retirer le membre')} ${m.name}`}
                             style={{
                               background: 'var(--critical-light)',
                               border: '1px solid var(--critical-border)',
@@ -729,7 +732,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
               <form onSubmit={handleCreateInvite} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div>
                   <label htmlFor="invite-email-input" style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
-                    البريد الإلكتروني للعضو
+                    {tr('البريد الإلكتروني للعضو', 'E-mail du membre')}
                   </label>
                   <input
                     id="invite-email-input"
@@ -744,7 +747,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
 
                 <div>
                   <label htmlFor="invite-role-select" style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
-                    الدور والصلاحيات
+                    {tr('الدور والصلاحيات', 'Rôle et permissions')}
                   </label>
                   <select
                     id="invite-role-select"
@@ -752,9 +755,9 @@ export default function SettingsView({ farmStats, onRefresh }) {
                     onChange={(e) => setInviteRole(e.target.value)}
                     className="w-full"
                   >
-                    <option value="farmer">مزارع ميداني (عرض القطيع، تسجيل بقرة، تأكيد التنبيهات)</option>
-                    <option value="vet">طبيب بيطري (تشخيصات، خطط علاج، مراجعة التحليلات الحيوية)</option>
-                    <option value="owner">مالك مزرعة (إدارة الفريق، الأجهزة، وتعديل إعدادات المزرعة)</option>
+                    <option value="farmer">{tr('مزارع ميداني (عرض القطيع، تسجيل بقرة، تأكيد التنبيهات)', 'Éleveur de terrain (voir le troupeau, enregistrer une vache, confirmer les alertes)')}</option>
+                    <option value="vet">{tr('طبيب بيطري (تشخيصات، خطط علاج، مراجعة التحليلات الحيوية)', 'Vétérinaire (diagnostics, plans de traitement, revue des analyses biologiques)')}</option>
+                    <option value="owner">{tr('مالك مزرعة (إدارة الفريق، الأجهزة، وتعديل إعدادات المزرعة)', 'Propriétaire (gestion de l’équipe, des appareils et des paramètres de la ferme)')}</option>
                   </select>
                 </div>
 
@@ -765,25 +768,25 @@ export default function SettingsView({ farmStats, onRefresh }) {
                     className="action-btn"
                     style={{ minHeight: '44px' }}
                   >
-                    إلغاء
+                    {tr('إلغاء', 'Annuler')}
                   </button>
                   <button
                     type="submit"
                     className="action-btn action-btn-primary"
                     style={{ minHeight: '44px', fontWeight: '800' }}
                   >
-                    توليد رابط الدعوة
+                    {tr('توليد رابط الدعوة', 'Générer le lien d’invitation')}
                   </button>
                 </div>
               </form>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ padding: '14px', borderRadius: '12px', background: 'var(--success-light)', border: '1px solid var(--success-border)', color: 'var(--success-text)', fontSize: '13px', fontWeight: '600' }}>
-                  تم إنشاء رابط الدعوة بنجاح! انسخ الرابط وأرسله للعضو.
+                  {tr('تم إنشاء رابط الدعوة بنجاح! انسخ الرابط وأرسله للعضو.', 'Lien d’invitation créé ! Copiez-le et envoyez-le au membre.')}
                 </div>
 
                 <div style={{ position: 'relative' }}>
-                  <label htmlFor="invite-generated-link" className="sr-only">رابط الدعوة المولد</label>
+                  <label htmlFor="invite-generated-link" className="sr-only">{tr('رابط الدعوة المولد', 'Lien d’invitation généré')}</label>
                   <input
                     id="invite-generated-link"
                     type="text"
@@ -798,11 +801,11 @@ export default function SettingsView({ farmStats, onRefresh }) {
                     type="button"
                     onClick={copyInviteLink}
                     className="action-btn action-btn-primary"
-                    aria-label="نسخ رابط الدعوة إلى الحافظة"
+                    aria-label={tr('نسخ رابط الدعوة إلى الحافظة', 'Copier le lien d’invitation dans le presse-papiers')}
                     style={{ minHeight: '44px' }}
                   >
                     {copied ? <Check size={16} /> : <Copy size={16} />}
-                    <span>{copied ? 'تم النسخ!' : 'نسخ الرابط'}</span>
+                    <span>{copied ? tr('تم النسخ!', 'Copié !') : tr('نسخ الرابط', 'Copier le lien')}</span>
                   </button>
                   <button
                     type="button"
@@ -810,7 +813,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
                     className="action-btn"
                     style={{ minHeight: '44px' }}
                   >
-                    إغلاق
+                    {tr('إغلاق', 'Fermer')}
                   </button>
                 </div>
               </div>

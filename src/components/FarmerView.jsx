@@ -13,7 +13,7 @@ import { useLanguage } from '../context/useLanguage';
 const CameraScannerModal = React.lazy(() => import('./CameraScannerModal'));
 
 export default function FarmerView({ cows, alerts = [], farmStats = null, onSelectCow }) {
-  const { dir, tr } = useLanguage();
+  const { dir, tr, tLabel } = useLanguage();
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [vetPhoneNotice, setVetPhoneNotice] = useState('');
 
@@ -187,7 +187,7 @@ export default function FarmerView({ cows, alerts = [], farmStats = null, onSele
                     </div>
                     <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
                       <MapPin size={13} />
-                      <span>{tr('مكانها:', 'Lot :')} {cow.group}</span>
+                      <span>{tr('مكانها:', 'Lot :')} {tLabel(cow.group)}</span>
                     </div>
                   </div>
                 </div>
@@ -245,7 +245,7 @@ export default function FarmerView({ cows, alerts = [], farmStats = null, onSele
                     </div>
                     <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
                       <MapPin size={13} />
-                      <span>{tr('مكانها:', 'Lot :')} {cow.group}</span>
+                      <span>{tr('مكانها:', 'Lot :')} {tLabel(cow.group)}</span>
                     </div>
                   </div>
                 </div>

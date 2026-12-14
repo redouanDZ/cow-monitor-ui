@@ -492,7 +492,7 @@ export default function AlertQualityView() {
                           minHeight: '10px',
                           transition: 'height 0.4s ease'
                         }}
-                        title={`${w.weekLabel}: ${w.tp} مؤكد / ${w.n} مراجع`}
+                        title={`${w.weekLabel}: ${w.tp} ${tr('مؤكد', 'confirmées')} / ${w.n} ${tr('مراجع', 'revues')}`}
                       />
                     </div>
                     <div style={{ fontSize: '11px', fontWeight: '700', marginTop: '8px', color: 'var(--text-main)' }}>
@@ -507,7 +507,7 @@ export default function AlertQualityView() {
               </div>
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '8px', borderTop: '1px solid var(--border-card)', paddingTop: '8px' }}>
-              * العلامة (*) تشير إلى أن حجم العينة في ذلك الأسبوع أقل من 20 عينة، لذا يُعامل مؤشر الدقة كقيمة استرشادية قيد القياس.
+              {tr('* العلامة (*) تشير إلى أن حجم العينة في ذلك الأسبوع أقل من 20 عينة، لذا يُعامل مؤشر الدقة كقيمة استرشادية قيد القياس.', '* L’astérisque (*) indique que la taille de l’échantillon de cette semaine est inférieure à 20 ; l’indice de précision est donc indicatif.')}
             </div>
           </div>
         </>

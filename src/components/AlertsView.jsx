@@ -366,7 +366,7 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                       <button 
                         onClick={() => handleStartReview(alert, 'confirmed')}
-                        aria-label="تأكيد التنبيه سريرياً"
+                        aria-label={tr('تأكيد التنبيه سريرياً', 'Confirmer l’alerte cliniquement')}
                         style={{
                           minHeight: '44px',
                           minWidth: '90px',

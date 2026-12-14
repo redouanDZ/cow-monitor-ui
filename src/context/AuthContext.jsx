@@ -108,7 +108,7 @@ export function AuthProvider({ children }) {
           setMemberships(meRes.memberships || []);
         } else if (meRes?.isAuthError) {
           clearAuthState();
-          return { success: false, error: meRes.error || 'تعذر التحقق من الجلسة' };
+          return { success: false, error: meRes.error || (localStorage.getItem('cowmonitor_lang') === 'fr' ? 'Impossible de vérifier la session' : 'تعذر التحقق من الجلسة') };
         }
       } catch {
         // Retain login state populated from /auth/login response on transient error
@@ -116,7 +116,7 @@ export function AuthProvider({ children }) {
       setIsAuthenticated(true);
       return { success: true };
     }
-    return { success: false, error: res?.error || 'فشل تسجيل الدخول' };
+    return { success: false, error: res?.error || (localStorage.getItem('cowmonitor_lang') === 'fr' ? 'Échec de la connexion' : 'فشل تسجيل الدخول') };
   }, [clearAuthState]);
 
   const logout = useCallback(async () => {
@@ -136,7 +136,7 @@ export function AuthProvider({ children }) {
       setPermissions(res.permissions || []);
       return { success: true, message: res.message, role: res.role };
     }
-    return { success: false, error: res?.error || 'تعذر تبديل المزرعة' };
+    return { success: false, error: res?.error || (localStorage.getItem('cowmonitor_lang') === 'fr' ? 'Impossible de changer de ferme' : 'تعذر تبديل المزرعة') };
   }, []);
 
   const hasPermission = useCallback((permissionName) => {

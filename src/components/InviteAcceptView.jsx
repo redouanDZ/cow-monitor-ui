@@ -200,7 +200,7 @@ export default function InviteAcceptView({ onDone }) {
                   autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="الاسم الكامل"
+                  placeholder={tr('الاسم الكامل', 'Nom complet')}
                   style={{ width: '100%', paddingRight: '38px' }}
                 />
                 <User size={16} style={{ position: 'absolute', right: '12px', top: '14px', color: 'var(--text-dim)' }} />
@@ -209,7 +209,7 @@ export default function InviteAcceptView({ onDone }) {
 
             <div>
               <label htmlFor="invite-accept-password" className="modal-field-label">
-                كلمة المرور (10 أحرف على الأقل للحسابات الجديدة)
+                {tr('كلمة المرور (10 أحرف على الأقل للحسابات الجديدة)', 'Mot de passe (10 caractères minimum pour les nouveaux comptes)')}
               </label>
               <div style={{ position: 'relative' }}>
                 <input
@@ -226,7 +226,7 @@ export default function InviteAcceptView({ onDone }) {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                  aria-label={showPassword ? tr('إخفاء كلمة المرور', 'Masquer le mot de passe') : tr('إظهار كلمة المرور', 'Afficher le mot de passe')}
                   style={{
                     position: 'absolute',
                     left: '4px',
@@ -255,7 +255,7 @@ export default function InviteAcceptView({ onDone }) {
               style={{ minHeight: '46px' }}
             >
               <UserPlus size={18} />
-              <span>{submitting ? 'جاري تفعيل العضوية...' : 'قبول الدعوة والانضمام'}</span>
+              <span>{submitting ? tr('جاري تفعيل العضوية...', 'Activation de l’adhésion...') : tr('قبول الدعوة والانضمام', 'Accepter l’invitation et rejoindre')}</span>
             </button>
           </form>
         )}

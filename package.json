@@ -20,14 +20,15 @@
     "test:reviews": "node --import ./server/tests/setup-env.js server/tests/alert_reviews_accuracy.test.js",
     "test:stage6": "node --import ./server/tests/setup-env.js server/tests/stage6_comprehensive.test.js",
     "test:visual": "node --import ./server/tests/setup-env.js server/tests/visual_responsiveness.test.js",
-    "test:all": "npm run test:security && npm run test:ai && npm run test:lora && npm run test:mqtt && npm run test:stage2 && npm run test:e2e && npm run test:auth && npm run test:reviews && npm run test:stage6 && npm run test:regression",
+    "test:all": "npm run test:security && npm run test:ai && npm run test:lora && npm run test:mqtt && npm run test:stage2 && npm run test:e2e && npm run test:auth && npm run test:reviews && npm run test:stage6 && npm run test:regression && npm run test:i18n",
     "preview": "vite preview",
     "setup": "node scripts/setup-env.mjs",
     "start": "node server/index.js",
     "audit:prod": "npm audit --omit=dev --audit-level=high",
     "test:regression": "node --import ./server/tests/setup-env.js server/tests/regression_fixes.test.js",
     "reset-token": "node server/scripts/create_reset_token.js",
-    "collar-secrets": "node scripts/generate-collar-secrets.mjs"
+    "collar-secrets": "node scripts/generate-collar-secrets.mjs",
+    "test:i18n": "node --import ./server/tests/setup-env.js server/tests/i18n_server.test.js"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",

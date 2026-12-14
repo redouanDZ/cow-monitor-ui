@@ -59,6 +59,7 @@ if (process.env.NODE_ENV !== 'test') {
 
 import db, { initDatabase, seedInitialUsersFromEnv } from './database.js';
 import { createCSRFProtection } from './auth/csrf.js';
+import { localizeResponses } from './middleware/i18n.js';
 import { createAuthRouter } from './routes/auth.js';
 import { requireAuth, requireFarmMember, parseUtcTimestampMs, ABSOLUTE_SESSION_MAX_MS } from './middleware/auth.js';
 import { createTelemetryRouter } from './routes/telemetry.js';
@@ -124,6 +125,9 @@ app.use(cors({
   },
   credentials: true
 }));
+
+// ترجمة رسائل الاستجابة إلى الفرنسية عند X-Lang: fr (يجب أن يسبق كل المسارات بما فيها رفض CSRF)
+app.use(localizeResponses);
 
 // Cookie Parser Middleware
 app.use(cookieParser());

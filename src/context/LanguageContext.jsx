@@ -3,6 +3,22 @@ import { LanguageContext } from './languageContextDef.js';
 
 const STORAGE_KEY = 'cowmonitor_lang';
 
+// السلالات والحظائر القياسية (تُخزَّن بالعربية في قاعدة البيانات)
+const LABELS_FR = {
+  'هولشتاين (Holstein)': 'Holstein',
+  'مونتبليارد (Montbéliarde)': 'Montbéliarde',
+  'جيرسي (Jersey)': 'Jersey',
+  'براون سويس (Brown Swiss)': 'Brown Swiss',
+  'سيمينتال (Simmental)': 'Simmental',
+  'بلدي محلي': 'Race locale (Baladi)',
+  'حظيرة الحليب (أ)': 'Étable laitière (A)',
+  'حظيرة الحليب (ب)': 'Étable laitière (B)',
+  'حظيرة العزل الصحي': 'Étable d’isolement sanitaire',
+  'حظيرة التجفيف': 'Étable de tarissement',
+  'حظيرة الأمهات الحوامل': 'Étable des gestantes',
+  'حظيرة حديثي الولادة': 'Étable des nouveau-nés'
+};
+
 const STATUS_FR = {
   lactating: 'En lactation',
   dry: 'Tarissement',
@@ -60,6 +76,12 @@ export function LanguageProvider({ children }) {
     return fallbackLabel || STATUS_AR[status] || status;
   }, [lang]);
 
+  // ترجمة عرضية للسلالات والحظائر القياسية المخزَّنة بالعربية (القيم المُدخلة يدوياً تبقى كما هي)
+  const tLabel = useCallback((val) => {
+    if (lang !== 'fr' || typeof val !== 'string') return val;
+    return LABELS_FR[val] || val;
+  }, [lang]);
+
   const tLastCheck = useCallback((val) => {
     if (!val) return lang === 'fr' ? 'À l’instant' : 'الآن';
     if (lang !== 'fr') return val;
@@ -75,8 +97,9 @@ export function LanguageProvider({ children }) {
     toggleLang,
     tr,
     tStatus,
+    tLabel,
     tLastCheck
-  }), [lang, dir, isFr, setLang, toggleLang, tr, tStatus, tLastCheck]);
+  }), [lang, dir, isFr, setLang, toggleLang, tr, tStatus, tLabel, tLastCheck]);
 
   return (
     <LanguageContext.Provider value={value}>

@@ -15,6 +15,14 @@ const API_BASE = rawEnvApiUrl
   ? (rawEnvApiUrl.endsWith('/api') ? rawEnvApiUrl : `${rawEnvApiUrl}/api`)
   : '/api';
 
+// اللغة الحالية (تُحفظ من LanguageContext في localStorage) — لاستعمالها خارج مكوّنات React
+function getLang() {
+  try { return localStorage.getItem('cowmonitor_lang') === 'fr' ? 'fr' : 'ar'; } catch { return 'ar'; }
+}
+const t = (ar, fr) => (getLang() === 'fr' ? fr : ar);
+const MSG_OFFLINE = () => t('انقطع الاتصال بالإنترنت. يرجى التحقق من اتصال الشبكة.', 'Connexion Internet perdue. Veuillez vérifier votre réseau.');
+const MSG_SESSION_EXPIRED = () => t('انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول', 'Session expirée, veuillez vous reconnecter');
+
 let memoryAuthToken = null;
 
 export function setAuthToken(token) {
@@ -40,7 +48,7 @@ export async function apiRequest(endpoint, options = {}) {
       success: false,
       isNetworkError: true,
       status: 0,
-      error: 'انقطع الاتصال بالإنترنت. يرجى التحقق من اتصال الشبكة.'
+      error: MSG_OFFLINE()
     };
   }
 
@@ -48,6 +56,7 @@ export async function apiRequest(endpoint, options = {}) {
 
   const headers = {
     'Content-Type': 'application/json',
+    'X-Lang': getLang(), // الخادم يترجم رسائل الأخطاء/النجاح عند fr
     ...(options.headers || {})
   };
 
@@ -80,7 +89,7 @@ export async function apiRequest(endpoint, options = {}) {
         success: false,
         status: 401,
         isAuthError: true,
-        error: errBody?.error || 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول'
+        error: errBody?.error || MSG_SESSION_EXPIRED()
       };
     }
 
@@ -98,7 +107,7 @@ export async function apiRequest(endpoint, options = {}) {
         success: false,
         status: res.status,
         isServerError: res.status >= 500,
-        error: data?.error || (res.status >= 500 ? 'خطأ في الخادم الداخلي (500)' : 'تعذر إتمام العملية')
+        error: data?.error || (res.status >= 500 ? t('خطأ في الخادم الداخلي (500)', 'Erreur interne du serveur (500)') : t('تعذر إتمام العملية', 'Impossible de terminer l’opération'))
       };
     }
 
@@ -113,8 +122,8 @@ export async function apiRequest(endpoint, options = {}) {
       status: 0,
       isNetworkError: isNetwork,
       error: isNetwork
-        ? 'تعذر الاتصال بالخادم، يرجى التأكد من تشغيل الخادم والاتصال بالشبكة'
-        : (err.message || 'خطأ غير متوقع')
+        ? t('تعذر الاتصال بالخادم، يرجى التأكد من تشغيل الخادم والاتصال بالشبكة', 'Impossible de joindre le serveur. Vérifiez qu’il est démarré et que le réseau fonctionne')
+        : (err.message || t('خطأ غير متوقع', 'Erreur inattendue'))
     };
   }
 }
@@ -355,10 +364,10 @@ export const api = {
 
   async exportDatasetCsv() {
     if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return { success: false, isNetworkError: true, error: 'انقطع الاتصال بالإنترنت. يرجى التحقق من اتصال الشبكة.' };
+      return { success: false, isNetworkError: true, error: MSG_OFFLINE() };
     }
     const url = `${API_BASE}/export/dataset?format=csv`;
-    const headers = {};
+    const headers = { 'X-Lang': getLang() };
     const token = getAuthToken();
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
@@ -374,10 +383,10 @@ export const api = {
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('cowmonitor:unauthorized', { detail: { endpoint: '/export/dataset' } }));
         }
-        return { success: false, status: 401, isAuthError: true, error: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول' };
+        return { success: false, status: 401, isAuthError: true, error: MSG_SESSION_EXPIRED() };
       }
       if (!res.ok) {
-        let errMsg = 'تعذر تصدير حزمة البيانات';
+        let errMsg = t('تعذر تصدير حزمة البيانات', 'Impossible d’exporter le jeu de données');
         try {
           const j = await res.json();
           if (j?.error) errMsg = j.error;
@@ -397,7 +406,7 @@ export const api = {
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
       return { success: true };
     } catch (err) {
-      return { success: false, error: err.message || 'تعذر الاتصال بالخادم لتصدير البيانات' };
+      return { success: false, error: err.message || t('تعذر الاتصال بالخادم لتصدير البيانات', 'Impossible de joindre le serveur pour exporter les données') };
     }
   }
 };

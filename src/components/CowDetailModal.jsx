@@ -26,7 +26,7 @@ const EVENT_TYPE_LABELS = {
 
 export default function CowDetailModal({ cow, onClose, onRefresh }) {
   const { hasPermission } = useAuth();
-  const { dir, tr, tStatus, tLastCheck } = useLanguage();
+  const { dir, tr, tStatus, tLabel, tLastCheck } = useLanguage();
   const canReviewClinical = hasPermission('review_alerts_and_events');
   const canWriteNotes = hasPermission('write_medical_notes');
 
@@ -233,7 +233,7 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
             <div>
               <h2 id="cow-detail-title" style={{ fontSize: '20px', fontWeight: '800' }}>{currentCow.name} ({tr('ملف البقرة السريري 360°', 'Fiche clinique 360°')})</h2>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                {currentCow.breed} | {currentCow.group} | {tr('الحالة:', 'Statut :')} <strong>{tStatus(currentCow.status, currentCow.statusLabel)}</strong>
+                {tLabel(currentCow.breed)} | {tLabel(currentCow.group)} | {tr('الحالة:', 'Statut :')} <strong>{tStatus(currentCow.status, currentCow.statusLabel)}</strong>
               </div>
             </div>
           </div>
@@ -263,7 +263,7 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
             <button
               onClick={() => { setShowEventForm(!showEventForm); setShowInsemForm(false); }}
               className="action-btn"
-              aria-label="تسجيل حدث لم يكتشفه النظام"
+              aria-label={tr('تسجيل حدث لم يكتشفه النظام', 'Enregistrer un événement non détecté par le système')}
               style={{
                 minHeight: '44px',
                 padding: '10px 16px',

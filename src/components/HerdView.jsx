@@ -18,7 +18,7 @@ import { useLanguage } from '../context/useLanguage';
 
 export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
   const { hasPermission } = useAuth();
-  const { tr, tStatus, tLastCheck } = useLanguage();
+  const { tr, tStatus, tLabel, tLastCheck } = useLanguage();
   const canAddCow = hasPermission('add_cow');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -170,7 +170,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
               >
                 <option value="all">{tr('جميع الحظائر والمجموعات', 'Tous les lots')}</option>
                 {groupOptions.map(g => (
-                  <option key={g} value={g}>{g}</option>
+                  <option key={g} value={g}>{tLabel(g)}</option>
                 ))}
               </select>
             </div>
@@ -247,7 +247,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
 
               {/* Group & Collar Info */}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 'var(--radius-sm)' }}>
-                <span style={{ color: 'var(--text-muted)' }}>{cow.group}</span>
+                <span style={{ color: 'var(--text-muted)' }}>{tLabel(cow.group)}</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--cyan)' }}>
                   <Radio size={12} />
                   {cow.deviceId}
@@ -312,8 +312,8 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                 <tr key={cow.id}>
                   <td data-label={tr('رقم القرط', 'Boucle')} style={{ fontWeight: 'bold', fontFamily: 'var(--font-latin)' }}>#{cow.tagNumber}</td>
                   <td data-label={tr('اسم البقرة', 'Nom')} style={{ fontWeight: 'bold' }}>{cow.name}</td>
-                  <td data-label={tr('السلالة', 'Race')} style={{ color: 'var(--text-muted)' }}>{cow.breed}</td>
-                  <td data-label={tr('الحظيرة', 'Lot')}>{cow.group}</td>
+                  <td data-label={tr('السلالة', 'Race')} style={{ color: 'var(--text-muted)' }}>{tLabel(cow.breed)}</td>
+                  <td data-label={tr('الحظيرة', 'Lot')}>{tLabel(cow.group)}</td>
                   <td data-label={tr('الحالة', 'Statut')}>{getStatusBadge(cow.status, cow.statusLabel)}</td>
                   <td data-label={tr('درجة الحرارة', 'Température')} style={{ fontWeight: 'bold', color: cow.temperature > 39.3 ? 'var(--critical)' : 'inherit' }}>
                     {cow.temperature}°C

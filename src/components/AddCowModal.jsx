@@ -175,7 +175,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
             }}>
               <div>
                 <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                  معرّف الطوق (DEVICE_ID)
+                  {tr('معرّف الطوق (DEVICE_ID)', 'Identifiant du collier (DEVICE_ID)')}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                   <code style={{ fontFamily: 'var(--font-latin)', fontSize: '13px', direction: 'ltr', wordBreak: 'break-all' }}>
@@ -196,7 +196,7 @@ export default function AddCowModal({ onClose, onAddCow }) {
               {createdCredentials.secretKey && (
                 <div>
                   <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                    المفتاح السري (SECRET_KEY)
+                    {tr('المفتاح السري (SECRET_KEY)', 'Clé secrète (SECRET_KEY)')}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                     <code
@@ -292,12 +292,12 @@ export default function AddCowModal({ onClose, onAddCow }) {
                   disabled={isSubmitting}
                   style={{ width: '100%' }}
                 >
-                  <option value="هولشتاين (Holstein)">هولشتاين (Holstein)</option>
-                  <option value="مونتبليارد (Montbéliarde)">مونتبليارد (Montbéliarde)</option>
-                  <option value="جيرسي (Jersey)">جيرسي (Jersey)</option>
-                  <option value="براون سويس (Brown Swiss)">براون سويس (Brown Swiss)</option>
-                  <option value="سيمينتال (Simmental)">سيمينتال (Simmental)</option>
-                  <option value="بلدي محلي">بلدي محلي</option>
+                  <option value="هولشتاين (Holstein)">{tr('هولشتاين (Holstein)', 'Holstein')}</option>
+                  <option value="مونتبليارد (Montbéliarde)">{tr('مونتبليارد (Montbéliarde)', 'Montbéliarde')}</option>
+                  <option value="جيرسي (Jersey)">{tr('جيرسي (Jersey)', 'Jersey')}</option>
+                  <option value="براون سويس (Brown Swiss)">{tr('براون سويس (Brown Swiss)', 'Brown Swiss')}</option>
+                  <option value="سيمينتال (Simmental)">{tr('سيمينتال (Simmental)', 'Simmental')}</option>
+                  <option value="بلدي محلي">{tr('بلدي محلي', 'Race locale (Baladi)')}</option>
                 </select>
               </div>
 
@@ -312,12 +312,12 @@ export default function AddCowModal({ onClose, onAddCow }) {
                   disabled={isSubmitting}
                   style={{ width: '100%' }}
                 >
-                  <option value="حظيرة الحليب (أ)">حظيرة الحليب (أ)</option>
-                  <option value="حظيرة الحليب (ب)">حظيرة الحليب (ب)</option>
-                  <option value="حظيرة العزل الصحي">حظيرة العزل الصحي</option>
-                  <option value="حظيرة التجفيف">حظيرة التجفيف</option>
-                  <option value="حظيرة الأمهات الحوامل">حظيرة الأمهات الحوامل</option>
-                  <option value="حظيرة حديثي الولادة">حظيرة حديثي الولادة</option>
+                  <option value="حظيرة الحليب (أ)">{tr('حظيرة الحليب (أ)', 'Étable laitière (A)')}</option>
+                  <option value="حظيرة الحليب (ب)">{tr('حظيرة الحليب (ب)', 'Étable laitière (B)')}</option>
+                  <option value="حظيرة العزل الصحي">{tr('حظيرة العزل الصحي', 'Étable d’isolement sanitaire')}</option>
+                  <option value="حظيرة التجفيف">{tr('حظيرة التجفيف', 'Étable de tarissement')}</option>
+                  <option value="حظيرة الأمهات الحوامل">{tr('حظيرة الأمهات الحوامل', 'Étable des gestantes')}</option>
+                  <option value="حظيرة حديثي الولادة">{tr('حظيرة حديثي الولادة', 'Étable des nouveau-nés')}</option>
                 </select>
               </div>
             </div>

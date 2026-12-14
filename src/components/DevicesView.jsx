@@ -309,7 +309,7 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                       type="button"
                       onClick={() => handleCopy(collarId, `id-${device.id}`)}
                       className="action-btn"
-                      aria-label={`نسخ deviceId للطوق ${collarId}`}
+                      aria-label={`${tr('نسخ deviceId للطوق', 'Copier le deviceId du collier')} ${collarId}`}
                       style={{ padding: '4px 8px', minHeight: '32px', minWidth: '32px' }}
                     >
                       {copiedField === `id-${device.id}` ? <Check size={14} color="var(--primary)" /> : <Copy size={14} />}
@@ -328,7 +328,7 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                           type="button"
                           onClick={() => toggleReveal(device.id)}
                           className="action-btn"
-                          aria-label={isRevealed ? 'إخفاء المفتاح السري' : 'إظهار المفتاح السري'}
+                          aria-label={isRevealed ? tr('إخفاء المفتاح السري', 'Masquer la clé secrète') : tr('إظهار المفتاح السري', 'Afficher la clé secrète')}
                           style={{ padding: '4px 8px', minHeight: '32px', minWidth: '32px' }}
                         >
                           {isRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -337,7 +337,7 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                           type="button"
                           onClick={() => handleCopy(device.secretKey, `key-${device.id}`)}
                           className="action-btn"
-                          aria-label={`نسخ secretKey للطوق ${collarId}`}
+                          aria-label={`${tr('نسخ secretKey للطوق', 'Copier la secretKey du collier')} ${collarId}`}
                           style={{ padding: '4px 8px', minHeight: '32px', minWidth: '32px' }}
                         >
                           {copiedField === `key-${device.id}` ? <Check size={14} color="var(--primary)" /> : <Copy size={14} />}
@@ -348,8 +348,8 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                             onClick={() => handleRotateSecret(device)}
                             disabled={rotatingId === device.id}
                             className="action-btn"
-                            aria-label={`توليد مفتاح جديد للطوق ${collarId}`}
-                            title="توليد مفتاح سري جديد"
+                            aria-label={`${tr('توليد مفتاح جديد للطوق', 'Générer une nouvelle clé pour le collier')} ${collarId}`}
+                            title={tr('توليد مفتاح سري جديد', 'Générer une nouvelle clé secrète')}
                             style={{ padding: '4px 8px', minHeight: '32px', minWidth: '32px' }}
                           >
                             <RefreshCw size={14} className={rotatingId === device.id ? 'spin-icon' : ''} />
