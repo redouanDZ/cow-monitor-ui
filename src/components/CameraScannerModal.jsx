@@ -209,7 +209,7 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
           position: 'relative',
           borderRadius: 'var(--radius-md)',
           overflow: 'hidden',
-          background: '#0f172a',
+          background: 'var(--surface-viewport)',
           minHeight: '260px',
           display: 'flex',
           alignItems: 'center',
@@ -224,8 +224,8 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
               top: '50%',
               left: '50%',
               transform: 'translate(-50%, -50%)',
-              background: 'rgba(5, 150, 105, 0.95)',
-              color: 'white',
+              background: 'var(--status-ok-solid)',
+              color: 'var(--ink-on-solid)',
               padding: '12px 24px',
               borderRadius: '24px',
               fontWeight: 'bold',
@@ -246,10 +246,10 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
           <div style={{
             marginTop: '16px',
             padding: '12px',
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
+            background: 'var(--status-warn-bg)',
+            border: '1px solid var(--status-warn-border)',
             borderRadius: 'var(--radius-sm)',
-            color: '#b45309',
+            color: 'var(--status-warn-text)',
             fontSize: '13px',
             fontWeight: '600',
             textAlign: 'right',
@@ -267,10 +267,10 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
           <div style={{
             marginTop: '16px',
             padding: '12px',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
+            background: 'var(--status-critical-bg)',
+            border: '1px solid var(--status-critical-border)',
             borderRadius: 'var(--radius-sm)',
-            color: '#b91c1c',
+            color: 'var(--status-critical-text)',
             fontSize: '12px',
             textAlign: 'right',
             display: 'flex',
@@ -283,8 +283,8 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
         )}
 
         {/* Quick Fallback Tags Picker */}
-        <div style={{ marginTop: '20px', borderTop: '1px solid var(--border-card)', paddingTop: '16px' }}>
-          <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-dim)', marginBottom: '10px' }}>
+        <div style={{ marginTop: '20px', borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--ink-dim)', marginBottom: '10px' }}>
             {tr('أو اختر بقرة من الحظيرة مباشرة للمعاينة:', 'Ou sélectionnez directement une vache :')}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
@@ -296,8 +296,9 @@ export default function CameraScannerModal({ onClose, cows, onSelectCow }) {
                 style={{
                   fontSize: '12px',
                   fontWeight: 'bold',
-                  background: cow.status === 'treatment' ? '#fee2e2' : (cow.status === 'estrus' ? '#fef3c7' : '#f1f5f9'),
-                  color: cow.status === 'treatment' ? '#b91c1c' : (cow.status === 'estrus' ? '#b45309' : '#0f172a'),
+                  background: cow.status === 'treatment' ? 'var(--status-critical-bg)' : (cow.status === 'estrus' ? 'var(--status-warn-bg)' : 'var(--surface-subtle)'),
+                  color: cow.status === 'treatment' ? 'var(--status-critical-text)' : (cow.status === 'estrus' ? 'var(--status-warn-text)' : 'var(--ink)'),
+                  borderColor: cow.status === 'treatment' ? 'var(--status-critical-border)' : (cow.status === 'estrus' ? 'var(--status-warn-border)' : 'var(--border)'),
                   padding: '6px 12px'
                 }}
               >

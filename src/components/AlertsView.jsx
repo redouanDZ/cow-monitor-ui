@@ -136,19 +136,9 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
   });
 
   return (
-    <div className="content-body" style={{ direction: dir, padding: '20px 16px', maxWidth: '1100px', margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
-        <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>{tr('مركز التنبيهات والإنذار المبكر', 'Centre d’alertes précoces')}</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            {isVet 
-              ? tr('مراجعة سريرية ميدانية سريعة بنقرتين لتوثيق الحقيقة المرجعية (Ground Truth)', 'Validation clinique rapide en 2 clics pour documenter la vérité terrain')
-              : tr('متابعة لحظية للحالات الصحية ومواسم الشياع وبث أطواق الأبقار', 'Suivi temps réel des alertes sanitaires, chaleurs et colliers')}
-          </p>
-        </div>
-
-        {/* Filter Controls */}
+    <div className="content-body" style={{ direction: dir, maxWidth: '1100px' }}>
+      {/* Filter Controls (Page title lives in Top Bar - no duplicate title) */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           {isVet && (
             <div className="filter-pill-group">
@@ -202,20 +192,18 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div className="filter-pill-group">
             <button 
               onClick={() => setFilterSeverity('all')}
-              className={`action-btn ${filterSeverity === 'all' ? 'action-btn-primary' : ''}`}
+              className={`filter-pill-btn ${filterSeverity === 'all' ? 'active' : ''}`}
               aria-label={tr('جميع درجات التنبيه', 'Toutes sévérités')}
-              style={{ minHeight: '44px', padding: '8px 14px', fontSize: '13px' }}
             >
               {tr('كافة الدرجات', 'Toutes')}
             </button>
             <button 
               onClick={() => setFilterSeverity('critical')}
-              className={`action-btn ${filterSeverity === 'critical' ? 'action-btn-primary' : ''}`}
+              className={`filter-pill-btn ${filterSeverity === 'critical' ? 'active' : ''}`}
               aria-label={tr('تصفية الحالات الحرجة', 'Critiques')}
-              style={{ minHeight: '44px', padding: '8px 14px', fontSize: '13px', color: filterSeverity === 'critical' ? '#fff' : 'var(--critical)' }}
             >
               {tr('حرجة', 'Critiques')}
             </button>
@@ -242,33 +230,33 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                 className="glass-card"
                 style={{
                   padding: '18px 20px',
-                  borderRadius: '14px',
-                  borderInlineStart: alert.severity === 'critical' ? '5px solid var(--critical)' : alert.severity === 'warning' ? '5px solid var(--warning)' : '5px solid var(--cyan)',
-                  background: activeRev?.verdict === 'false_positive' ? 'rgba(255,255,255,0.015)' : 'var(--bg-card)'
+                  borderRadius: 'var(--radius-md)',
+                  borderInlineStart: alert.severity === 'critical' ? '4px solid var(--status-critical)' : alert.severity === 'warning' ? '4px solid var(--status-warn)' : '4px solid var(--border-strong)',
+                  background: activeRev?.verdict === 'false_positive' ? 'var(--surface-subtle)' : 'var(--surface)'
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
                   {/* Left Alert Info */}
                   <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start', flex: '1 1 320px' }}>
                     <div style={{
-                      width: '46px',
-                      height: '46px',
+                      width: '44px',
+                      height: '44px',
                       borderRadius: '12px',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      background: alert.severity === 'critical' ? 'rgba(239,68,68,0.15)' : alert.severity === 'warning' ? 'rgba(245,158,11,0.15)' : 'rgba(6,182,212,0.15)',
-                      color: alert.severity === 'critical' ? 'var(--critical)' : alert.severity === 'warning' ? 'var(--warning)' : 'var(--cyan)',
+                      background: alert.severity === 'critical' ? 'var(--status-critical-bg)' : alert.severity === 'warning' ? 'var(--status-warn-bg)' : 'var(--surface-subtle)',
+                      color: alert.severity === 'critical' ? 'var(--status-critical)' : alert.severity === 'warning' ? 'var(--status-warn)' : 'var(--ink-muted)',
                       flexShrink: 0
                     }}>
-                      {alert.severity === 'critical' ? <AlertTriangle size={24} /> : alert.severity === 'warning' ? <Flame size={24} /> : <Bell size={24} />}
+                      {alert.severity === 'critical' ? <AlertTriangle size={22} /> : alert.severity === 'warning' ? <Flame size={22} /> : <Bell size={22} />}
                     </div>
 
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                        <h3 style={{ fontSize: '17px', fontWeight: '800' }}>{alert.title}</h3>
+                        <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--ink)' }}>{alert.title}</h3>
 
-                        {/* Shadow Mode Badge */}
+                        {/* Shadow Mode Badge (Neutral) */}
                         {alert.isShadow && (
                           <span
                             className="badge"
@@ -276,10 +264,10 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                               padding: '3px 8px',
                               borderRadius: '6px',
                               fontSize: '11px',
-                              fontWeight: '800',
-                              background: 'var(--purple-light)',
-                              color: 'var(--purple)',
-                              border: '1px solid rgba(139, 92, 246, 0.35)',
+                              fontWeight: '700',
+                              background: 'var(--surface-subtle)',
+                              color: 'var(--ink-muted)',
+                              border: '1px solid var(--border-strong)',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px'
@@ -289,7 +277,7 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                           </span>
                         )}
 
-                        {/* Verified badge or Farmer simple badge */}
+                        {/* Verified badge (Icon + Text, no duplicate symbol) */}
                         {activeRev && (
                           <span 
                             className="badge" 
@@ -298,62 +286,62 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                               borderRadius: '20px',
                               fontSize: '12px',
                               fontWeight: '800',
-                              background: activeRev.verdict === 'confirmed' ? 'rgba(16, 185, 129, 0.15)' : activeRev.verdict === 'false_positive' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                              color: activeRev.verdict === 'confirmed' ? '#059669' : activeRev.verdict === 'false_positive' ? '#dc2626' : '#d97706',
-                              border: '1px solid currentColor',
+                              background: activeRev.verdict === 'confirmed' ? 'var(--status-ok-bg)' : activeRev.verdict === 'false_positive' ? 'var(--status-critical-bg)' : 'var(--status-warn-bg)',
+                              color: activeRev.verdict === 'confirmed' ? 'var(--status-ok-text)' : activeRev.verdict === 'false_positive' ? 'var(--status-critical-text)' : 'var(--status-warn-text)',
+                              border: `1px solid ${activeRev.verdict === 'confirmed' ? 'var(--status-ok-border)' : activeRev.verdict === 'false_positive' ? 'var(--status-critical-border)' : 'var(--status-warn-border)'}`,
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '4px'
+                              gap: '5px'
                             }}
                           >
-                            {activeRev.verdict === 'confirmed' && tr('✓ مؤكد سريرياً من الطبيب', '✓ Confirmé cliniquement')}
-                            {activeRev.verdict === 'false_positive' && tr('✗ إنذار كاذب (فحص سلبي)', '✗ Fausse alerte')}
-                            {activeRev.verdict === 'uncertain' && tr('؟ غير مؤكد / قيد المتابعة', '? Incertain / En suivi')}
+                            {activeRev.verdict === 'confirmed' && <><Check size={13} /><span>{tr('مؤكد سريرياً من الطبيب', 'Confirmé cliniquement')}</span></>}
+                            {activeRev.verdict === 'false_positive' && <><X size={13} /><span>{tr('إنذار كاذب (فحص سلبي)', 'Fausse alerte')}</span></>}
+                            {activeRev.verdict === 'uncertain' && <><HelpCircle size={13} /><span>{tr('غير مؤكد / قيد المتابعة', 'Incertain / En suivi')}</span></>}
                           </span>
                         )}
                       </div>
 
-                      <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                      <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '4px' }}>
                         {tr('البقرة:', 'Vache :')} <button 
                           type="button"
                           onClick={() => alert.tagNumber && onSelectCowTag && onSelectCowTag(alert.tagNumber)} 
-                          style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: '800', cursor: alert.tagNumber ? 'pointer' : 'default', padding: 0 }}
+                          style={{ background: 'none', border: 'none', color: 'var(--status-ok-text)', fontWeight: '800', cursor: alert.tagNumber ? 'pointer' : 'default', padding: 0, textDecoration: alert.tagNumber ? 'underline' : 'none' }}
                           aria-label={tr(`عرض تفاصيل البقرة #${alert.tagNumber || alert.cowId || ''}`, `Voir fiche #${alert.tagNumber || alert.cowId || ''}`)}
                         >
                           {alert.tagNumber ? `#${alert.tagNumber}` : (alert.cowId || tr('غير محدد', 'Inconnu'))} ({alert.cowName || tr('بقرة', 'Vache')})
                         </button> | {tr('التوقيت:', 'Heure :')} {alert.time || tr('الآن', 'À l’instant')}
                       </div>
 
-                      {/* features_snapshot readable display */}
+                      {/* features_snapshot readable display (Neutral) */}
                       <div style={{
                         marginTop: '8px',
                         fontSize: '12.5px',
-                        color: 'var(--cyan)',
+                        color: 'var(--ink-muted)',
                         fontFamily: 'var(--font-latin)',
-                        background: 'rgba(6,182,212,0.06)',
+                        background: 'var(--surface-subtle)',
                         padding: '6px 12px',
                         borderRadius: '6px',
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '6px',
-                        border: '1px solid rgba(6,182,212,0.15)'
+                        border: '1px solid var(--border)'
                       }}>
-                        <Cpu size={14} />
+                        <Cpu size={14} color="var(--ink-muted)" />
                         <span><strong>{tr('ما بُني عليه القرار:', 'Base décisionnelle :')}</strong> {formatFeaturesSnapshot(alert.featuresSnapshot, alert.type)}</span>
                       </div>
 
                       {alert.actionTip && (
-                        <div style={{ marginTop: '8px', fontSize: '13px', background: 'rgba(255,255,255,0.02)', padding: '8px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-card)' }}>
+                        <div style={{ marginTop: '8px', fontSize: '13px', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', color: 'var(--ink)' }}>
                           <strong>{tr('الإرشاد الميداني:', 'Conduite à tenir :')}</strong> {alert.actionTip}
                         </div>
                       )}
 
                       {/* Display reviewer details if reviewed */}
                       {activeRev && (
-                        <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <UserCheck size={14} color="#059669" />
+                        <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--ink-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <UserCheck size={14} color="var(--status-ok)" />
                           <span>
-                            {tr('راجعه:', 'Évalué par :')} <strong style={{ color: 'var(--text-main)' }}>{activeRev.reviewer}</strong> | {tr('التشخيص:', 'Diagnostic :')} {activeRev.diagnosis} | {tr('زمن الاستجابة:', 'Réponse :')} {activeRev.responseMinutes} {tr('دقيقة', 'min')}
+                            {tr('راجعه:', 'Évalué par :')} <strong style={{ color: 'var(--ink)' }}>{activeRev.reviewer}</strong> | {tr('التشخيص:', 'Diagnostic :')} {activeRev.diagnosis} | {tr('زمن الاستجابة:', 'Réponse :')} {activeRev.responseMinutes} {tr('دقيقة', 'min')}
                             {activeRev.notes && ` (${tr('ملاحظة:', 'Note :')} ${activeRev.notes})`}
                           </span>
                         </div>
@@ -361,7 +349,7 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                     </div>
                   </div>
 
-                  {/* Right Review Controls for Veterinarian / Admin */}
+                  {/* Right Review Controls for Veterinarian / Admin (Secondary/outline unless selected) */}
                   {isVet && !isReviewBoxOpen && (
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                       <button 
@@ -369,14 +357,13 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         aria-label={tr('تأكيد التنبيه سريرياً', 'Confirmer l’alerte cliniquement')}
                         style={{
                           minHeight: '44px',
-                          minWidth: '90px',
-                          padding: '10px 14px',
+                          padding: '8px 14px',
                           borderRadius: '8px',
                           fontSize: '13px',
-                          fontWeight: '800',
-                          border: '1.5px solid #10b981',
-                          background: activeRev?.verdict === 'confirmed' ? '#10b981' : 'rgba(16,185,129,0.1)',
-                          color: activeRev?.verdict === 'confirmed' ? '#ffffff' : '#059669',
+                          fontWeight: '700',
+                          border: activeRev?.verdict === 'confirmed' ? '1px solid var(--status-ok-solid)' : '1px solid var(--border-strong)',
+                          background: activeRev?.verdict === 'confirmed' ? 'var(--status-ok-solid)' : 'var(--surface)',
+                          color: activeRev?.verdict === 'confirmed' ? 'var(--ink-on-solid)' : 'var(--status-ok-text)',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -384,7 +371,7 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         }}
                       >
                         <Check size={16} />
-                        <span>{tr('مؤكَّد ✓', 'Confirmé ✓')}</span>
+                        <span>{tr('مؤكَّد', 'Confirmé')}</span>
                       </button>
 
                       <button 
@@ -392,14 +379,13 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         aria-label={tr('تسجيل التنبيه كإنذار كاذب', 'Marquer fausse alerte')}
                         style={{
                           minHeight: '44px',
-                          minWidth: '95px',
-                          padding: '10px 14px',
+                          padding: '8px 14px',
                           borderRadius: '8px',
                           fontSize: '13px',
-                          fontWeight: '800',
-                          border: '1.5px solid #ef4444',
-                          background: activeRev?.verdict === 'false_positive' ? '#ef4444' : 'rgba(239,68,68,0.1)',
-                          color: activeRev?.verdict === 'false_positive' ? '#ffffff' : '#dc2626',
+                          fontWeight: '700',
+                          border: activeRev?.verdict === 'false_positive' ? '1px solid var(--status-critical-solid)' : '1px solid var(--border-strong)',
+                          background: activeRev?.verdict === 'false_positive' ? 'var(--status-critical-solid)' : 'var(--surface)',
+                          color: activeRev?.verdict === 'false_positive' ? 'var(--ink-on-solid)' : 'var(--status-critical-text)',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -407,7 +393,7 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         }}
                       >
                         <X size={16} />
-                        <span>{tr('إنذار كاذب ✗', 'Faux positif ✗')}</span>
+                        <span>{tr('إنذار كاذب', 'Faux positif')}</span>
                       </button>
 
                       <button 
@@ -415,14 +401,13 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         aria-label={tr('تسجيل التنبيه كغير متأكد', 'Marquer incertain')}
                         style={{
                           minHeight: '44px',
-                          minWidth: '90px',
-                          padding: '10px 14px',
+                          padding: '8px 14px',
                           borderRadius: '8px',
                           fontSize: '13px',
-                          fontWeight: '800',
-                          border: '1.5px solid #f59e0b',
-                          background: activeRev?.verdict === 'uncertain' ? '#f59e0b' : 'rgba(245,158,11,0.1)',
-                          color: activeRev?.verdict === 'uncertain' ? '#ffffff' : '#d97706',
+                          fontWeight: '700',
+                          border: activeRev?.verdict === 'uncertain' ? '1px solid var(--status-warn-solid)' : '1px solid var(--border-strong)',
+                          background: activeRev?.verdict === 'uncertain' ? 'var(--status-warn-solid)' : 'var(--surface)',
+                          color: activeRev?.verdict === 'uncertain' ? 'var(--ink-on-solid)' : 'var(--status-warn-text)',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -430,15 +415,15 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         }}
                       >
                         <HelpCircle size={16} />
-                        <span>{tr('غير متأكد ؟', 'Incertain ?')}</span>
+                        <span>{tr('غير متأكد', 'Incertain')}</span>
                       </button>
 
                       {!alert.acknowledged && (
                         <button
                           onClick={() => onAcknowledgeAlert && onAcknowledgeAlert(alert.id)}
-                          className="action-btn"
+                          className="action-btn action-btn-ghost"
                           aria-label={tr('تأكيد الاطلاع وإغلاق التنبيه', 'Acquitter l’alerte')}
-                          style={{ minHeight: '44px', padding: '10px 14px', fontSize: '13px' }}
+                          style={{ minHeight: '44px', padding: '8px 12px', fontSize: '13px' }}
                         >
                           <Check size={16} />
                           <span>{tr('تأكيد الاطلاع', 'Acquitter')}</span>
@@ -466,21 +451,21 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                   <div style={{
                     marginTop: '16px',
                     padding: '16px',
-                    background: 'rgba(255,255,255,0.04)',
+                    background: 'var(--surface-subtle)',
                     borderRadius: '10px',
-                    border: '1.5px solid var(--primary)',
+                    border: '1.5px solid var(--status-ok)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '12px'
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--text-main)' }}>
+                      <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--ink)' }}>
                         {tr('تسجيل القرار السريري:', 'Décision clinique :')}{' '}
                         {reviewVerdict === 'confirmed'
-                          ? tr('✓ تأكيد الحالة', '✓ Cas confirmé')
+                          ? tr('تأكيد الحالة', 'Cas confirmé')
                           : reviewVerdict === 'false_positive'
-                            ? tr('✗ إنذار كاذب', '✗ Fausse alerte')
-                            : tr('؟ غير متأكد', '? Incertain')}
+                            ? tr('إنذار كاذب', 'Fausse alerte')
+                            : tr('غير متأكد', 'Incertain')}
                       </span>
                       <button 
                         onClick={() => setActiveReviewAlertId(null)} 
@@ -542,7 +527,7 @@ export default function AlertsView({ alerts, onAcknowledgeAlert, onSelectCowTag 
                         style={{ minHeight: '44px', padding: '10px 20px', fontSize: '13px', fontWeight: '800' }}
                       >
                         <Send size={15} />
-                        <span>{isSubmittingReview ? tr('جاري الحفظ...', 'Enregistrement...') : tr('حفظ المراجعة ✓', 'Enregistrer ✓')}</span>
+                        <span>{isSubmittingReview ? tr('جاري الحفظ...', 'Enregistrement...') : tr('حفظ المراجعة', 'Enregistrer')}</span>
                       </button>
                     </div>
                     {reviewError && (

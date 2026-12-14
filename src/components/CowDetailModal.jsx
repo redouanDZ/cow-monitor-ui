@@ -7,7 +7,9 @@ import {
   Activity, 
   Send,
   AlertTriangle, 
-  Heart
+  Heart,
+  Check,
+  HelpCircle
 } from 'lucide-react';
 
 import { api } from '../services/api';
@@ -215,18 +217,21 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
         {/* Modal Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-card)', paddingBottom: '16px', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <div style={{
-              width: '54px',
-              height: '54px',
+            <div dir="ltr" style={{
+              minWidth: '68px',
+              height: '48px',
+              padding: '0 10px',
               borderRadius: 'var(--radius-md)',
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-              color: '#ffffff',
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--border-strong)',
+              color: 'var(--ink)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '18px',
+              fontSize: '15px',
               fontWeight: '800',
-              fontFamily: 'var(--font-latin)'
+              fontFamily: 'var(--font-latin)',
+              whiteSpace: 'nowrap'
             }}>
               #{currentCow.tagNumber}
             </div>
@@ -268,16 +273,16 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                 minHeight: '44px',
                 padding: '10px 16px',
                 fontSize: '13px',
-                fontWeight: '800',
-                background: showEventForm ? 'var(--critical)' : 'rgba(239,68,68,0.1)',
-                borderColor: 'var(--critical)',
-                color: showEventForm ? '#ffffff' : 'var(--critical)',
+                fontWeight: '700',
+                background: showEventForm ? 'var(--status-critical-solid)' : 'var(--surface)',
+                borderColor: showEventForm ? 'var(--status-critical-solid)' : 'var(--border-strong)',
+                color: showEventForm ? 'var(--ink-on-solid)' : 'var(--status-critical-text)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
               }}
             >
-              <AlertTriangle size={18} />
+              <AlertTriangle size={17} />
               <span>{tr('تسجيل حدث لم يكتشفه النظام (حالة فائتة)', 'Déclarer un événement manqué')}</span>
             </button>
 
@@ -289,16 +294,16 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                 minHeight: '44px',
                 padding: '10px 16px',
                 fontSize: '13px',
-                fontWeight: '800',
-                background: showInsemForm ? 'var(--warning)' : 'rgba(245,158,11,0.1)',
-                borderColor: 'var(--warning)',
-                color: showInsemForm ? '#ffffff' : 'var(--warning)',
+                fontWeight: '700',
+                background: showInsemForm ? 'var(--status-warn-solid)' : 'var(--surface)',
+                borderColor: showInsemForm ? 'var(--status-warn-solid)' : 'var(--border-strong)',
+                color: showInsemForm ? 'var(--ink-on-solid)' : 'var(--ink)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
               }}
             >
-              <Heart size={18} />
+              <Heart size={17} color={showInsemForm ? 'var(--ink-on-solid)' : 'var(--status-warn)'} />
               <span>{tr('تسجيل تلقيح اصطناعي', 'Enregistrer insémination (IA)')}</span>
             </button>
           </div>
@@ -306,7 +311,7 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
 
         {/* Inline Form: Record Missed Event */}
         {showEventForm && (
-          <form onSubmit={handleRecordManualEvent} style={{ padding: '16px', background: 'rgba(239,68,68,0.05)', border: '1.5px solid var(--critical)', borderRadius: '10px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form onSubmit={handleRecordManualEvent} style={{ padding: '16px', background: 'var(--status-critical-bg)', border: '1.5px solid var(--status-critical-border)', borderRadius: '10px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong style={{ fontSize: '14px', color: 'var(--critical)' }}>{tr('تسجيل حدث سريري فائت (الحقيقة المرجعية Ground Truth لحساب الحساسية)', 'Événement clinique manqué (Vérité terrain)')}</strong>
               <button type="button" onClick={() => setShowEventForm(false)} aria-label={tr('إلغاء نموذج الحدث الفائت', 'Annuler')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={18} /></button>
@@ -361,7 +366,7 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
 
         {/* Inline Form: Record Insemination */}
         {showInsemForm && (
-          <form onSubmit={handleRecordInsemination} style={{ padding: '16px', background: 'rgba(245,158,11,0.05)', border: '1.5px solid var(--warning)', borderRadius: '10px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form onSubmit={handleRecordInsemination} style={{ padding: '16px', background: 'var(--status-warn-bg)', border: '1.5px solid var(--status-warn-border)', borderRadius: '10px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong style={{ fontSize: '14px', color: 'var(--warning-text)' }}>{tr('تسجيل عملية تلقيح اصطناعي جديدة', 'Nouvelle insémination artificielle')}</strong>
               <button type="button" onClick={() => setShowInsemForm(false)} aria-label={tr('إلغاء نموذج التلقيح', 'Annuler')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={18} /></button>
@@ -401,36 +406,32 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
         )}
 
         {/* Modal Tabs */}
-        <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-card)', paddingBottom: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
+        <div className="filter-pill-group" style={{ marginBottom: '20px', flexWrap: 'wrap', background: 'var(--surface-subtle)' }}>
           <button 
             onClick={() => setActiveTab('telemetry')} 
-            className={`action-btn ${activeTab === 'telemetry' ? 'action-btn-primary' : ''}`}
+            className={`filter-pill-btn ${activeTab === 'telemetry' ? 'active' : ''}`}
             aria-label={tr('عرض المؤشرات الحيوية', 'Télémétrie')}
-            style={{ minHeight: '44px', padding: '8px 14px' }}
           >
             {tr('المؤشرات الحيوية والـ ESP32', 'Télémétrie ESP32')}
           </button>
           <button 
             onClick={() => setActiveTab('health')} 
-            className={`action-btn ${activeTab === 'health' ? 'action-btn-primary' : ''}`}
+            className={`filter-pill-btn ${activeTab === 'health' ? 'active' : ''}`}
             aria-label={tr('عرض الخصوبة والتشخيص الذكي', 'Fertilité & IA')}
-            style={{ minHeight: '44px', padding: '8px 14px' }}
           >
             {tr('الخصوبة والتشخيص الذكي', 'Fertilité & Diagnostics IA')}
           </button>
           <button 
             onClick={() => setActiveTab('clinical_history')} 
-            className={`action-btn ${activeTab === 'clinical_history' ? 'action-btn-primary' : ''}`}
+            className={`filter-pill-btn ${activeTab === 'clinical_history' ? 'active' : ''}`}
             aria-label={tr('عرض السجل السريري والتلقيح', 'Historique clinique')}
-            style={{ minHeight: '44px', padding: '8px 14px' }}
           >
             {tr('سجل المراجعات والتلقيح', 'Suivi clinique & IA')} ({manualEvents.length + inseminations.length})
           </button>
           <button 
             onClick={() => setActiveTab('notes')} 
-            className={`action-btn ${activeTab === 'notes' ? 'action-btn-primary' : ''}`}
+            className={`filter-pill-btn ${activeTab === 'notes' ? 'active' : ''}`}
             aria-label={tr('عرض الملاحظات', 'Notes')}
-            style={{ minHeight: '44px', padding: '8px 14px' }}
           >
             {tr('الملاحظات الطبية', 'Notes vétérinaires')} ({notes.length})
           </button>
@@ -441,13 +442,13 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: '12px' }}>
               <div className="cow-metric-box">
-                <Thermometer size={20} color="var(--primary)" className="cow-metric-icon" />
+                <Thermometer size={20} color={currentCow.temperature > 39.3 ? 'var(--status-critical)' : 'var(--ink-muted)'} className="cow-metric-icon" />
                 <div className="cow-metric-label">{tr('حرارة الجسم (MLX90614)', 'Temp. corps (MLX90614)')}</div>
-                <div className="cow-metric-val">{currentCow.temperature}°C</div>
+                <div className="cow-metric-val" style={{ color: currentCow.temperature > 39.3 ? 'var(--status-critical)' : 'var(--ink)' }}>{currentCow.temperature}°C</div>
               </div>
 
               <div className="cow-metric-box">
-                <Thermometer size={20} color="var(--info)" className="cow-metric-icon" />
+                <Thermometer size={20} color="var(--ink-muted)" className="cow-metric-icon" />
                 <div className="cow-metric-label">{tr('حرارة المسبار (DS18B20)', 'Sonde DS18B20')}</div>
                 <div className="cow-metric-val">
                   {currentCow.ambientTemperature !== undefined && currentCow.ambientTemperature !== null
@@ -457,28 +458,28 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
               </div>
 
               <div className="cow-metric-box">
-                <Activity size={20} color="var(--cyan)" className="cow-metric-icon" />
+                <Activity size={20} color={currentCow.activityIndex >= 200 ? 'var(--status-warn)' : currentCow.activityIndex <= 60 ? 'var(--status-critical)' : 'var(--ink-muted)'} className="cow-metric-icon" />
                 <div className="cow-metric-label">{tr('مؤشر الحركة', 'Activité')}</div>
-                <div className="cow-metric-val">{currentCow.activityIndex ?? '—'}</div>
+                <div className="cow-metric-val" style={{ color: currentCow.activityIndex >= 200 ? 'var(--status-warn-text)' : currentCow.activityIndex <= 60 ? 'var(--status-critical)' : 'var(--ink)' }}>{currentCow.activityIndex ?? '—'}</div>
               </div>
 
               <div className="cow-metric-box">
-                <Radio size={20} color="var(--purple)" className="cow-metric-icon" />
+                <Radio size={20} color={currentCow.signalRssi < -85 ? 'var(--status-warn)' : 'var(--ink-muted)'} className="cow-metric-icon" />
                 <div className="cow-metric-label">{tr('إشارة Wi-Fi / MQTT', 'Signal Wi-Fi / MQTT')}</div>
-                <div className="cow-metric-val">{currentCow.signalRssi} dBm</div>
+                <div className="cow-metric-val" style={{ color: currentCow.signalRssi < -85 ? 'var(--status-warn-text)' : 'var(--ink)' }}>{currentCow.signalRssi} dBm</div>
               </div>
 
               <div className="cow-metric-box">
-                <Battery size={20} color={currentCow.collarBattery < 20 ? 'var(--critical)' : 'var(--primary)'} className="cow-metric-icon" />
+                <Battery size={20} color={currentCow.collarBattery < 20 ? 'var(--status-critical)' : 'var(--ink-muted)'} className="cow-metric-icon" />
                 <div className="cow-metric-label">{tr('بطارية الطوق', 'Batterie')}</div>
-                <div className="cow-metric-val">{currentCow.collarBattery}%</div>
+                <div className="cow-metric-val" style={{ color: currentCow.collarBattery < 20 ? 'var(--status-critical)' : 'var(--ink)' }}>{currentCow.collarBattery}%</div>
               </div>
             </div>
 
             <div className="glass-card" style={{ padding: '16px' }}>
               <h4 style={{ fontSize: '15px', fontWeight: '800', marginBottom: '8px' }}>{tr('حالة الربط والاتصال', 'État de connexion')}</h4>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                {tr('معرف الطوق:', 'ID Collier :')} <strong style={{ color: 'var(--text-main)' }}>{currentCow.deviceId}</strong> | {tr('آخر تحديث:', 'Dernière mise à jour :')} {tLastCheck(currentCow.lastCheck)}
+              <p style={{ fontSize: '13px', color: 'var(--ink-muted)' }}>
+                {tr('معرف الطوق:', 'ID Collier :')} <strong style={{ color: 'var(--ink)' }}>{currentCow.deviceId}</strong> | {tr('آخر تحديث:', 'Dernière mise à jour :')} {tLastCheck(currentCow.lastCheck)}
               </p>
             </div>
 
@@ -488,9 +489,9 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px' }}>
                   {currentCow.history.slice(-6).map((pt, idx) => (
                     <div key={idx} className="stat-mini-box" style={{ fontSize: '12px' }}>
-                      <div style={{ fontWeight: '800', color: 'var(--text-main)' }}>{pt.time}</div>
-                      <div style={{ color: 'var(--primary)', marginTop: '2px' }}>{pt.temp}°C{pt.ambientTemp != null ? ` / ${pt.ambientTemp}°C` : ''}</div>
-                      <div style={{ color: 'var(--text-muted)' }}>{tr('حركة:', 'Activité :')} {pt.activity ?? '—'}</div>
+                      <div style={{ fontWeight: '800', color: 'var(--ink)' }}>{pt.time}</div>
+                      <div style={{ color: pt.temp > 39.3 ? 'var(--status-critical)' : 'var(--ink)', fontWeight: '700', marginTop: '2px' }}>{pt.temp}°C{pt.ambientTemp != null ? ` / ${pt.ambientTemp}°C` : ''}</div>
+                      <div style={{ color: 'var(--ink-muted)' }}>{tr('حركة:', 'Activité :')} {pt.activity ?? '—'}</div>
                     </div>
                   ))}
                 </div>
@@ -569,14 +570,14 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
             {/* Section A: Inseminations and Pregnancy Confirmation */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <h4 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Heart size={16} color="#d97706" />
+                <h4 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Heart size={16} color="var(--ink-muted)" />
                   <span>{tr('سجل عمليات التلقيح الاصطناعي', 'Historique des inséminations')} ({inseminations.length})</span>
                 </h4>
               </div>
 
               {inseminations.length === 0 ? (
-                <div style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
+                <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '8px', textAlign: 'center', fontSize: '13px', color: 'var(--ink-muted)' }}>
                   {tr('لم يتم تسجيل عمليات تلقيح لهذه البقرة حتى الآن. استخدم زر "تسجيل تلقيح" أعلاه عند إجراء التلقيح.', 'Aucune insémination enregistrée pour cette vache.')}
                 </div>
               ) : (
@@ -586,9 +587,9 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                       key={insem.id}
                       style={{
                         padding: '14px',
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'var(--surface-subtle)',
                         borderRadius: '10px',
-                        border: '1px solid var(--border-card)',
+                        border: '1px solid var(--border)',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
@@ -600,27 +601,30 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <strong style={{ fontSize: '14px' }}>{tr('تلقيح بتاريخ:', 'IA le :')} {insem.inseminatedAt}</strong>
                           <span style={{
-                            fontSize: '11px',
+                            fontSize: '11.5px',
                             fontWeight: '800',
                             padding: '2px 8px',
                             borderRadius: '12px',
-                            background: insem.pregnancyConfirmed === 1 ? 'rgba(16,185,129,0.15)' : insem.pregnancyConfirmed === 0 ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)',
-                            color: insem.pregnancyConfirmed === 1 ? '#059669' : insem.pregnancyConfirmed === 0 ? '#dc2626' : '#d97706'
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            background: insem.pregnancyConfirmed === 1 ? 'var(--status-ok-bg)' : insem.pregnancyConfirmed === 0 ? 'var(--status-critical-bg)' : 'var(--status-warn-bg)',
+                            color: insem.pregnancyConfirmed === 1 ? 'var(--status-ok-text)' : insem.pregnancyConfirmed === 0 ? 'var(--status-critical-text)' : 'var(--status-warn-text)'
                           }}>
                             {insem.pregnancyConfirmed === 1
-                              ? tr('✓ حامل (مؤكد)', '✓ Gestante (confirmée)')
+                              ? <><Check size={12} /><span>{tr('حامل (مؤكد)', 'Gestante (confirmée)')}</span></>
                               : insem.pregnancyConfirmed === 0
-                                ? tr('✗ غير حامل', '✗ Non gestante')
-                                : tr('؟ بانتظار نتيجة الفحص', '? En attente de diagnostic')}
+                                ? <><X size={12} /><span>{tr('غير حامل', 'Non gestante')}</span></>
+                                : <><HelpCircle size={12} /><span>{tr('بانتظار نتيجة الفحص', 'En attente de diagnostic')}</span></>}
                           </span>
                         </div>
                         {insem.notes && (
-                          <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                          <div style={{ fontSize: '12.5px', color: 'var(--ink-muted)', marginTop: '4px' }}>
                             {tr('ملاحظات:', 'Notes :')} {insem.notes}
                           </div>
                         )}
                         {insem.confirmedAt && (
-                          <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
+                          <div style={{ fontSize: '11px', color: 'var(--ink-dim)', marginTop: '2px' }}>
                             {tr('تاريخ فحص الحمل:', 'Date de confirmation :')} {insem.confirmedAt}
                           </div>
                         )}
@@ -636,15 +640,19 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                               minHeight: '44px',
                               padding: '6px 14px',
                               borderRadius: '6px',
-                              border: '1px solid #10b981',
-                              background: insem.pregnancyConfirmed === 1 ? '#10b981' : 'transparent',
-                              color: insem.pregnancyConfirmed === 1 ? '#fff' : '#059669',
+                              border: insem.pregnancyConfirmed === 1 ? '1px solid var(--status-ok-solid)' : '1px solid var(--border-strong)',
+                              background: insem.pregnancyConfirmed === 1 ? 'var(--status-ok-solid)' : 'var(--surface)',
+                              color: insem.pregnancyConfirmed === 1 ? 'var(--ink-on-solid)' : 'var(--status-ok-text)',
                               cursor: 'pointer',
                               fontSize: '12px',
-                              fontWeight: '800'
+                              fontWeight: '700',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px'
                             }}
                           >
-                            {tr('حامل ✓', 'Gestante ✓')}
+                            <Check size={14} />
+                            <span>{tr('حامل', 'Gestante')}</span>
                           </button>
                           <button
                             onClick={() => handleConfirmPregnancy(insem.id, 0)}
@@ -653,15 +661,19 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                               minHeight: '44px',
                               padding: '6px 14px',
                               borderRadius: '6px',
-                              border: '1px solid #ef4444',
-                              background: insem.pregnancyConfirmed === 0 ? '#ef4444' : 'transparent',
-                              color: insem.pregnancyConfirmed === 0 ? '#fff' : '#dc2626',
+                              border: insem.pregnancyConfirmed === 0 ? '1px solid var(--status-critical-solid)' : '1px solid var(--border-strong)',
+                              background: insem.pregnancyConfirmed === 0 ? 'var(--status-critical-solid)' : 'var(--surface)',
+                              color: insem.pregnancyConfirmed === 0 ? 'var(--ink-on-solid)' : 'var(--status-critical-text)',
                               cursor: 'pointer',
                               fontSize: '12px',
-                              fontWeight: '800'
+                              fontWeight: '700',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px'
                             }}
                           >
-                            {tr('غير حامل ✗', 'Vide ✗')}
+                            <X size={14} />
+                            <span>{tr('غير حامل', 'Vide')}</span>
                           </button>
                         </div>
                       )}
@@ -674,14 +686,14 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
             {/* Section B: Missed Clinical Events */}
             <div style={{ marginTop: '10px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <h4 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <AlertTriangle size={16} color="var(--critical)" />
+                <h4 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <AlertTriangle size={16} color="var(--ink-muted)" />
                   <span>{tr('الأحداث السريرية المسجلة يدوياً', 'Événements cliniques manuels')} ({manualEvents.length})</span>
                 </h4>
               </div>
 
               {manualEvents.length === 0 ? (
-                <div style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
+                <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '8px', textAlign: 'center', fontSize: '13px', color: 'var(--ink-muted)' }}>
                   {tr('لا توجد أحداث يدوية مسجلة لهذه البقرة.', 'Aucun événement manuel enregistré.')}
                 </div>
               ) : (
@@ -694,27 +706,32 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                       key={evt.id}
                       style={{
                         padding: '12px 16px',
-                        background: 'rgba(255,255,255,0.03)',
+                        background: 'var(--surface-subtle)',
                         borderRadius: '10px',
-                        border: '1px solid var(--border-card)'
+                        border: '1px solid var(--border)'
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                         <div>
                           <strong>{evtLabel}</strong>
-                          <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginInlineStart: '8px' }}>
+                          <span style={{ fontSize: '12px', color: 'var(--ink-muted)', marginInlineStart: '8px' }}>
                             ({evt.occurredAt})
                           </span>
                         </div>
                         <span style={{
-                          fontSize: '11px',
+                          fontSize: '11.5px',
                           fontWeight: '800',
                           padding: '2px 8px',
                           borderRadius: '10px',
-                          background: evt.detectedBySystem ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
-                          color: evt.detectedBySystem ? '#059669' : '#dc2626'
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          background: evt.detectedBySystem ? 'var(--status-ok-bg)' : 'var(--status-critical-bg)',
+                          color: evt.detectedBySystem ? 'var(--status-ok-text)' : 'var(--status-critical-text)'
                         }}>
-                          {evt.detectedBySystem ? tr('✓ رصده النظام تلقائياً', '✓ Détecté automatiquement') : tr('⚠️ حالة فائتة لم يرصدها النظام', '⚠️ Cas manqué par le système')}
+                          {evt.detectedBySystem
+                            ? <><Check size={12} /><span>{tr('رصده النظام تلقائياً', 'Détecté automatiquement')}</span></>
+                            : <><AlertTriangle size={12} /><span>{tr('حالة فائتة لم يرصدها النظام', 'Cas manqué par le système')}</span></>}
                         </span>
                       </div>
                       {evt.notes && (
@@ -761,7 +778,7 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                 </div>
               ) : (
                 notes.map(n => (
-                  <div key={n.id} style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-card)', padding: '12px', borderRadius: 'var(--radius-sm)' }}>
+                  <div key={n.id} style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border)', padding: '12px', borderRadius: 'var(--radius-sm)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'var(--text-dim)', marginBottom: '4px' }}>
                       <span>{n.author}</span>
                       <span>{n.date}</span>

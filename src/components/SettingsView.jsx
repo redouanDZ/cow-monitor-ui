@@ -229,27 +229,24 @@ export default function SettingsView({ farmStats, onRefresh }) {
   const getRoleBadge = (r) => {
     switch (r) {
       case 'owner':
-        return <span style={{ background: 'var(--warning-light)', color: 'var(--warning-text)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>{tr('مالك المزرعة', 'Propriétaire')}</span>;
+        return <span className="badge badge-neutral" style={{ fontSize: '11px' }}>{tr('مالك المزرعة', 'Propriétaire')}</span>;
       case 'vet':
-        return <span style={{ background: 'var(--info-light)', color: 'var(--info-text)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>{tr('طبيب بيطري', 'Vétérinaire')}</span>;
+        return <span className="badge badge-neutral" style={{ fontSize: '11px' }}>{tr('طبيب بيطري', 'Vétérinaire')}</span>;
       case 'farmer':
       default:
-        return <span style={{ background: 'var(--surface-subtle)', color: 'var(--text-muted)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>{tr('مزارع ميداني', 'Éleveur')}</span>;
+        return <span className="badge badge-neutral" style={{ fontSize: '11px' }}>{tr('مزارع ميداني', 'Éleveur')}</span>;
     }
   };
 
   return (
     <div className="content-body" style={{ maxWidth: '960px', direction: dir }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '14px' }}>
-        <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800', margin: 0 }}>{tr('إعدادات المنظومة والمزرعة', 'Paramètres de la ferme et du système')}</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            {activeFarm?.name || tr('مزرعة الأبقار', 'Ferme laitière')} • {activeFarm?.location || tr('المنطقة الزراعية', 'Zone agricole')}
-          </p>
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <p style={{ color: 'var(--ink-muted)', fontSize: '13.5px', fontWeight: '600' }}>
+          {activeFarm?.name || tr('مزرعة الأبقار', 'Ferme laitière')} • {activeFarm?.location || tr('المنطقة الزراعية', 'Zone agricole')}
+        </p>
 
         {/* Tab Switcher */}
-        <div style={{ display: 'flex', gap: '6px', background: 'var(--surface-subtle)', padding: '4px', borderRadius: '12px', border: '1px solid var(--border-card)' }}>
+        <div className="filter-pill-group" style={{ background: 'var(--surface-subtle)' }}>
           <button
             type="button"
             onClick={() => setActiveSubTab('thresholds')}
@@ -354,7 +351,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
                   <label htmlFor="settings-fever-range" style={{ fontSize: '14px', fontWeight: '700' }}>
                     {tr('عتبة إنذار الحمى (الحرارة القصوى)', 'Seuil d’alerte fièvre (temp. max)')}
                   </label>
-                  <span style={{ fontWeight: 'bold', color: 'var(--critical)' }}>{feverThreshold}°C</span>
+                  <span style={{ fontWeight: '800', color: 'var(--ink)', fontFamily: 'var(--font-latin)' }}>{feverThreshold}°C</span>
                 </div>
                 <input 
                   id="settings-fever-range"
@@ -375,7 +372,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
                   <label htmlFor="settings-activity-range" style={{ fontSize: '14px', fontWeight: '700' }}>
                     {tr('عتبة انخفاض الحركة اليومي (الخمول الحركي)', 'Seuil d’activité minimale (léthargie)')}
                   </label>
-                  <span style={{ fontWeight: 'bold', color: 'var(--warning)' }}>{activityThreshold} {tr('نقطة', 'pts')}</span>
+                  <span style={{ fontWeight: '800', color: 'var(--ink)' }}>{activityThreshold} {tr('نقطة', 'pts')}</span>
                 </div>
                 <input 
                   id="settings-activity-range"
@@ -424,24 +421,24 @@ export default function SettingsView({ farmStats, onRefresh }) {
               <button
                 type="button"
                 onClick={() => setLang('ar')}
-                className={`action-btn settings-tab-btn ${lang === 'ar' ? 'action-btn-primary' : ''}`}
-                style={{ border: lang === 'ar' ? '2px solid var(--primary)' : '1px solid var(--border-card)' }}
+                className={`action-btn settings-tab-btn ${lang === 'ar' ? 'action-btn-selected' : ''}`}
               >
-                <div className="settings-tab-text">
+                <div className="settings-tab-text" style={{ flex: 1 }}>
                   <div className="settings-tab-title">العربية (AR)</div>
                   <div className="settings-tab-sub">واجهة عربية كاملة (RTL)</div>
                 </div>
+                {lang === 'ar' && <Check size={16} color="var(--status-ok)" />}
               </button>
               <button
                 type="button"
                 onClick={() => setLang('fr')}
-                className={`action-btn settings-tab-btn ${lang === 'fr' ? 'action-btn-primary' : ''}`}
-                style={{ border: lang === 'fr' ? '2px solid var(--primary)' : '1px solid var(--border-card)' }}
+                className={`action-btn settings-tab-btn ${lang === 'fr' ? 'action-btn-selected' : ''}`}
               >
-                <div className="settings-tab-text">
+                <div className="settings-tab-text" style={{ flex: 1 }}>
                   <div className="settings-tab-title">Français (FR)</div>
                   <div className="settings-tab-sub">Interface complète en français (LTR)</div>
                 </div>
+                {lang === 'fr' && <Check size={16} color="var(--status-ok)" />}
               </button>
             </div>
           </div>
@@ -449,10 +446,10 @@ export default function SettingsView({ farmStats, onRefresh }) {
           {/* Theme Switcher */}
           <div className="settings-divider-top">
             <h3 style={{ fontSize: '17px', fontWeight: '700', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Sun size={20} color="var(--primary)" />
+              <Sun size={20} color="var(--ink-muted)" />
               <span>{tr('مظهر واجهة المستخدم (الوضع الفاتح / الداكن)', 'Thème de l’interface (Clair / Sombre)')}</span>
             </h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--ink-muted)', marginBottom: '16px' }}>
               {tr('اختر الوضع الداكن لتوفير بطارية الجهاز أثناء العمل الليلي وتحقيق تباين مريح للعين (تباين 4.5:1 أو أعلى).', 'Choisissez le mode sombre pour le travail nocturne et un contraste confortable.')}
             </p>
 
@@ -460,58 +457,40 @@ export default function SettingsView({ farmStats, onRefresh }) {
               <button
                 type="button"
                 onClick={() => handleThemeChange('light')}
-                className={`action-btn ${currentTheme === 'light' ? 'action-btn-primary' : ''}`}
-                style={{
-                  padding: '14px',
-                  justifyContent: 'flex-start',
-                  minHeight: '48px',
-                  borderRadius: '12px',
-                  border: currentTheme === 'light' ? '2px solid var(--primary)' : '1px solid var(--border-card)'
-                }}
+                className={`action-btn settings-tab-btn ${currentTheme === 'light' ? 'action-btn-selected' : ''}`}
               >
                 <Sun size={18} />
-                <div className="settings-tab-text">
+                <div className="settings-tab-text" style={{ flex: 1 }}>
                   <div className="settings-tab-title">{tr('الوضع الفاتح (Light)', 'Mode Clair')}</div>
                   <div className="settings-tab-sub">{tr('سطوع واضح لأشعة الشمس المباشرة', 'Lisibilité optimale en plein soleil')}</div>
                 </div>
+                {currentTheme === 'light' && <Check size={16} color="var(--status-ok)" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => handleThemeChange('dark')}
-                className={`action-btn ${currentTheme === 'dark' ? 'action-btn-primary' : ''}`}
-                style={{
-                  padding: '14px',
-                  justifyContent: 'flex-start',
-                  minHeight: '48px',
-                  borderRadius: '12px',
-                  border: currentTheme === 'dark' ? '2px solid var(--primary)' : '1px solid var(--border-card)'
-                }}
+                className={`action-btn settings-tab-btn ${currentTheme === 'dark' ? 'action-btn-selected' : ''}`}
               >
                 <Moon size={18} />
-                <div className="settings-tab-text">
+                <div className="settings-tab-text" style={{ flex: 1 }}>
                   <div className="settings-tab-title">{tr('الوضع الداكن (Dark)', 'Mode Sombre')}</div>
                   <div className="settings-tab-sub">{tr('خلفية معتمة مريحة للرؤية الليلية', 'Confort visuel nocturne')}</div>
                 </div>
+                {currentTheme === 'dark' && <Check size={16} color="var(--status-ok)" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => handleThemeChange('system')}
-                className={`action-btn ${currentTheme === 'system' ? 'action-btn-primary' : ''}`}
-                style={{
-                  padding: '14px',
-                  justifyContent: 'flex-start',
-                  minHeight: '48px',
-                  borderRadius: '12px',
-                  border: currentTheme === 'system' ? '2px solid var(--primary)' : '1px solid var(--border-card)'
-                }}
+                className={`action-btn settings-tab-btn ${currentTheme === 'system' ? 'action-btn-selected' : ''}`}
               >
                 <Smartphone size={18} />
-                <div className="settings-tab-text">
+                <div className="settings-tab-text" style={{ flex: 1 }}>
                   <div className="settings-tab-title">{tr('تلقائي حسب نظام الجهاز', 'Système (Auto)')}</div>
                   <div className="settings-tab-sub">{tr('التكيف مع إعدادات هاتف أو حاسوب المربي', 'Suit les préférences de l’appareil')}</div>
                 </div>
+                {currentTheme === 'system' && <Check size={16} color="var(--status-ok)" />}
               </button>
             </div>
           </div>
@@ -519,10 +498,10 @@ export default function SettingsView({ farmStats, onRefresh }) {
           {/* Sound & Haptic Alerts Switcher */}
           <div className="settings-divider-top">
             <h3 style={{ fontSize: '17px', fontWeight: '700', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Volume2 size={20} color="var(--primary)" />
+              <Volume2 size={20} color="var(--ink-muted)" />
               <span>{tr('تنبيهات الصوت والاهتزاز الحسي (Haptics)', 'Alertes sonores et vibrations')}</span>
             </h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--ink-muted)', marginBottom: '16px' }}>
               {tr('تخصيص ردود الفعل السمعية والحركية عند رصد إنذار حرج من الطوق (كالحمى أو الشياع الشديد).', 'Personnaliser les alertes audio/haptiques lors d’une alerte critique.')}
             </p>
 
@@ -530,45 +509,48 @@ export default function SettingsView({ farmStats, onRefresh }) {
               <button
                 type="button"
                 onClick={() => handleSoundModeChange('all')}
-                className={`action-btn settings-tab-btn ${soundMode === 'all' ? 'action-btn-primary' : ''}`}
+                className={`action-btn settings-tab-btn ${soundMode === 'all' ? 'action-btn-selected' : ''}`}
               >
                 <Volume2 size={18} />
-                <div className="settings-tab-text">
+                <div className="settings-tab-text" style={{ flex: 1 }}>
                   <div className="settings-tab-title">{tr('صوت مع اهتزاز كامل', 'Son + Vibration')}</div>
                   <div className="settings-tab-sub">{tr('نغمة صوتية واهتزاز متكرر للتنبيهات الحرجة', 'Bip sonore et vibration pour alertes critiques')}</div>
                 </div>
+                {soundMode === 'all' && <Check size={16} color="var(--status-ok)" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSoundModeChange('vibrate_only')}
-                className={`action-btn settings-tab-btn ${soundMode === 'vibrate_only' ? 'action-btn-primary' : ''}`}
+                className={`action-btn settings-tab-btn ${soundMode === 'vibrate_only' ? 'action-btn-selected' : ''}`}
               >
                 <Vibrate size={18} />
-                <div className="settings-tab-text">
+                <div className="settings-tab-text" style={{ flex: 1 }}>
                   <div className="settings-tab-title">{tr('اهتزاز حسي فقط (صامت)', 'Vibration seule')}</div>
                   <div className="settings-tab-sub">{tr('بدون رنين صوتي مع اهتزاز مادي للموبايل', 'Sans sonnerie, vibration mobile')}</div>
                 </div>
+                {soundMode === 'vibrate_only' && <Check size={16} color="var(--status-ok)" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSoundModeChange('muted')}
-                className={`action-btn settings-tab-btn ${soundMode === 'muted' ? 'action-btn-primary' : ''}`}
+                className={`action-btn settings-tab-btn ${soundMode === 'muted' ? 'action-btn-selected' : ''}`}
               >
                 <VolumeX size={18} />
-                <div className="settings-tab-text">
+                <div className="settings-tab-text" style={{ flex: 1 }}>
                   <div className="settings-tab-title">{tr('كتم كامل للتنبيهات', 'Muet')}</div>
                   <div className="settings-tab-sub">{tr('إيقاف الصوت والاهتزاز والاعتماد على الشاشة', 'Notifications visuelles uniquement')}</div>
                 </div>
+                {soundMode === 'muted' && <Check size={16} color="var(--status-ok)" />}
               </button>
             </div>
 
             {/* Test Alert Button */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', background: 'var(--surface-subtle)', borderRadius: '12px', border: '1px solid var(--border-card)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', padding: '14px 18px', background: 'var(--surface-subtle)', borderRadius: '12px', border: '1px solid var(--border)' }}>
               <div>
                 <strong style={{ fontSize: '13px', display: 'block' }}>{tr('اختبار نغمة واهتزاز التنبيه الحرج', 'Tester l’alerte critique')}</strong>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{tr('يُشغّل النغمة والاهتزاز الآن وفق النمط المختار للتأكد من فاعلية الإشعار.', 'Joue le son et la vibration selon le mode choisi.')}</span>
+                <span style={{ fontSize: '12px', color: 'var(--ink-muted)' }}>{tr('يُشغّل النغمة والاهتزاز الآن وفق النمط المختار للتأكد من فاعلية الإشعار.', 'Joue le son et la vibration selon le mode choisi.')}</span>
               </div>
               <button
                 type="button"
@@ -579,9 +561,7 @@ export default function SettingsView({ farmStats, onRefresh }) {
                   minHeight: '44px',
                   padding: '8px 18px',
                   fontWeight: '700',
-                  color: 'var(--critical)',
-                  border: '1px solid var(--critical-border)',
-                  background: testAlertPlaying ? 'var(--critical-light)' : 'var(--bg-card)'
+                  background: testAlertPlaying ? 'var(--surface-hover)' : 'var(--surface)'
                 }}
               >
                 {testAlertPlaying ? tr('جاري الإطلاق...', 'Lecture...') : tr('اختبار النغمة الآن', 'Tester maintenant')}
@@ -662,19 +642,13 @@ export default function SettingsView({ farmStats, onRefresh }) {
                           <button
                             type="button"
                             onClick={() => handleRemoveMember(m.userId)}
+                            className="action-btn"
                             aria-label={`${tr('إزالة العضو', 'Retirer le membre')} ${m.name}`}
                             style={{
-                              background: 'var(--critical-light)',
-                              border: '1px solid var(--critical-border)',
-                              color: 'var(--critical)',
+                              color: 'var(--status-critical-text)',
                               padding: '8px',
-                              borderRadius: '8px',
-                              cursor: 'pointer',
                               minHeight: '44px',
-                              minWidth: '44px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center'
+                              minWidth: '44px'
                             }}
                           >
                             <Trash2 size={16} />

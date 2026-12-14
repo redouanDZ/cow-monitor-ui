@@ -114,13 +114,10 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
 
   return (
     <div className="content-body">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800' }}>{tr('أسطول أطواق التتبع ومستشعرات ESP32', 'Flotte de colliers et capteurs ESP32')}</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            {tr('إدارة حالة العتاد، فحص البطاريات، واستخراج معرّفات الربط (deviceId و secretKey)', 'État matériel, niveau de batterie et identifiants d’appairage (deviceId / secretKey)')}
-          </p>
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <p style={{ color: 'var(--ink-muted)', fontSize: '13.5px' }}>
+          {tr('إدارة حالة العتاد، فحص البطاريات، واستخراج معرّفات الربط (deviceId و secretKey)', 'État matériel, niveau de batterie et identifiants d’appairage (deviceId / secretKey)')}
+        </p>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button
@@ -164,38 +161,38 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
         </div>
       )}
 
-      {/* Fleet Stats Overview */}
+      {/* Fleet Stats Overview (Neutral by default) */}
       <div className="metrics-grid">
         <div className="metric-card">
           <div className="metric-info">
             <h4>{tr('الأطواق النشطة المتصلة', 'Colliers actifs connectés')}</h4>
-            <div className="metric-value" style={{ color: 'var(--primary)' }}>{onlineCount}</div>
+            <div className="metric-value">{onlineCount}</div>
             <div className="metric-sub">{tr(`من إجمالي ${devices.length} طوق مسجل`, `sur ${devices.length} collier(s) enregistré(s)`)}</div>
           </div>
-          <div className="metric-icon-box" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
-            <Radio size={24} />
+          <div className="metric-icon-box" style={{ background: 'var(--surface-subtle)', color: 'var(--ink-muted)' }}>
+            <Radio size={22} />
           </div>
         </div>
 
         <div className="metric-card">
           <div className="metric-info">
             <h4>{tr('أطواق في وضع الاستعداد / منقطعة', 'En veille / Hors ligne')}</h4>
-            <div className="metric-value">{standbyCount + offlineCount}</div>
-            <div className="metric-sub">{tr(`استعداد: ${standbyCount} | منقطعة: ${offlineCount}`, `Veille : ${standbyCount} | Hors ligne : ${offlineCount}`)}</div>
+            <div className="metric-value" style={{ color: offlineCount > 0 ? 'var(--status-critical)' : 'var(--ink)' }}>{standbyCount + offlineCount}</div>
+            <div className="metric-sub" style={{ color: offlineCount > 0 ? 'var(--status-critical-text)' : 'var(--ink-muted)' }}>{tr(`استعداد: ${standbyCount} | منقطعة: ${offlineCount}`, `Veille : ${standbyCount} | Hors ligne : ${offlineCount}`)}</div>
           </div>
-          <div className="metric-icon-box" style={{ background: 'var(--cyan-light)', color: 'var(--cyan)' }}>
-            <Cpu size={24} />
+          <div className="metric-icon-box" style={{ background: offlineCount > 0 ? 'var(--status-critical-bg)' : 'var(--surface-subtle)', color: offlineCount > 0 ? 'var(--status-critical)' : 'var(--ink-muted)' }}>
+            <Cpu size={22} />
           </div>
         </div>
 
         <div className="metric-card">
           <div className="metric-info">
             <h4>{tr('بطاريات تتطلب شحن', 'Batteries faibles')}</h4>
-            <div className="metric-value" style={{ color: 'var(--warning)' }}>{lowBatteryCount}</div>
-            <div className="metric-sub">{tr('أقل من 20% شحن', 'Moins de 20% de charge')}</div>
+            <div className="metric-value" style={{ color: lowBatteryCount > 0 ? 'var(--status-warn-text)' : 'var(--ink)' }}>{lowBatteryCount}</div>
+            <div className="metric-sub" style={{ color: lowBatteryCount > 0 ? 'var(--status-warn-text)' : 'var(--ink-muted)' }}>{tr('أقل من 20% شحن', 'Moins de 20% de charge')}</div>
           </div>
-          <div className="metric-icon-box" style={{ background: 'var(--warning-light)', color: 'var(--warning)' }}>
-            <Battery size={24} />
+          <div className="metric-icon-box" style={{ background: lowBatteryCount > 0 ? 'var(--status-warn-bg)' : 'var(--surface-subtle)', color: lowBatteryCount > 0 ? 'var(--status-warn)' : 'var(--ink-muted)' }}>
+            <Battery size={22} />
           </div>
         </div>
       </div>
@@ -222,7 +219,7 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
-                  <Cpu size={22} color="var(--primary)" style={{ flexShrink: 0 }} />
+                  <Cpu size={20} color="var(--ink-muted)" style={{ flexShrink: 0 }} />
                   <div style={{ minWidth: 0 }}>
                     <h3
                       style={{
@@ -247,20 +244,8 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                   </div>
                 </div>
                 <span
-                  className="badge"
-                  style={{
-                    background: device.status === 'online'
-                      ? 'var(--primary-light)'
-                      : device.status === 'offline'
-                        ? 'var(--critical-light)'
-                        : 'var(--surface-subtle)',
-                    color: device.status === 'online'
-                      ? 'var(--primary)'
-                      : device.status === 'offline'
-                        ? 'var(--critical)'
-                        : 'var(--text-muted)',
-                    flexShrink: 0
-                  }}
+                  className={`badge ${device.status === 'online' ? 'badge-lactating' : device.status === 'offline' ? 'badge-treatment' : 'badge-neutral'}`}
+                  style={{ flexShrink: 0 }}
                 >
                   {device.status === 'online' ? tr('متصل وبث حي', 'En ligne') : device.status === 'offline' ? tr('منقطع', 'Hors ligne') : tr('استعداد', 'En veille')}
                 </span>
@@ -270,9 +255,9 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
                 <div>{tr('البقرة المقترنة:', 'Vache associée :')} <strong>{cowLabel}</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', gap: '8px', flexWrap: 'wrap' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Wifi size={14} color="var(--primary)" /> {tr('الإشارة:', 'Signal :')} {rssiLabel}
+                    <Wifi size={14} color="var(--ink-muted)" /> {tr('الإشارة:', 'Signal :')} {rssiLabel}
                   </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: batteryVal !== null && batteryVal < 20 ? 'var(--warning)' : 'inherit' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: batteryVal !== null && batteryVal < 20 ? 'var(--status-warn-text)' : 'inherit' }}>
                     <Battery size={14} /> {batteryVal !== null ? `${batteryVal}%` : '—'}
                   </span>
                 </div>

@@ -201,20 +201,14 @@ export default function LoginView() {
           <button
             type="submit"
             disabled={loading}
+            className="action-btn action-btn-primary"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '10px',
+              width: '100%',
               padding: '13px',
               borderRadius: '14px',
-              background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-              color: '#ffffff',
-              border: 'none',
               fontSize: '15px',
               fontWeight: '800',
               cursor: loading ? 'not-allowed' : 'pointer',
-              boxShadow: '0 6px 14px rgba(16, 185, 129, 0.3)',
               marginTop: '6px',
               opacity: loading ? 0.7 : 1
             }}

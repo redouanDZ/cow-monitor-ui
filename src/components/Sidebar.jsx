@@ -1,12 +1,10 @@
 import React, { useRef } from 'react';
 import { 
-  Tractor,
   LayoutDashboard, 
   Users, 
   Bell, 
   Cpu, 
   Sliders, 
-  Radio,
   ShieldCheck,
   X
 } from 'lucide-react';
@@ -24,7 +22,6 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
   useModalAccessibility({ isOpen: Boolean(isOpen), onClose, modalRef: drawerRef });
 
   const menuItems = [
-    { id: 'farmer', label: tr('وضع الفلاح البسيط 🚜', 'Mode Éleveur 🚜'), icon: Tractor, isFarmer: true },
     { id: 'dashboard', label: tr('لوحة القيادة والتحليلات', 'Tableau de bord'), icon: LayoutDashboard },
     { id: 'herd', label: tr('إدارة قطيع الأبقار', 'Gestion du troupeau'), icon: Users },
     { id: 'alerts', label: tr('مركز التنبيهات والإنذار', 'Centre d’alertes'), icon: Bell, badge: unreadAlertsCount },
@@ -83,7 +80,7 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
                 }}
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
-                className={`nav-item ${isActive ? 'active' : ''} ${item.isFarmer ? 'highlight-farmer' : ''}`}
+                className={`nav-item ${isActive ? 'active' : ''}`}
                 style={{ minHeight: '44px' }}
               >
                 <Icon size={20} />
@@ -98,14 +95,15 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
 
         <div className="sidebar-footer">
           <div className="iot-status-pill">
-            <div className="status-dot"></div>
+            <Cpu size={16} color="var(--ink-muted)" style={{ flexShrink: 0 }} />
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '13px', fontWeight: '800', color: 'var(--success-text)' }}>{tr('بث IoT مباشر', 'Flux IoT en direct')}</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: '700', color: 'var(--ink)' }}>
+                {tr('حالة الأطواق', 'État des colliers')}
+              </div>
+              <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)' }}>
                 {tr(`${collarsOnline} / ${collarsTotal} طوق متصل`, `${collarsOnline} / ${collarsTotal} collier(s) actif(s)`)}
               </div>
             </div>
-            <Radio size={16} color="var(--primary)" />
           </div>
         </div>
       </aside>

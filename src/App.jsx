@@ -34,15 +34,15 @@ const SuspenseLoader = () => (
 );
 
 import { 
-  Bell, 
   Tractor, 
   LayoutDashboard, 
-  Radio, 
   LogOut, 
   Building2, 
   AlertCircle,
   Menu,
-  Languages
+  Languages,
+  User,
+  ChevronDown
 } from 'lucide-react';
 
 const isMockEnabled = Boolean(import.meta.env.DEV && (import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_USE_MOCK === true));
@@ -76,9 +76,29 @@ export default function App() {
   const [isLiveConnected, setIsLiveConnected] = useState(false);
   const [switchingFarm, setSwitchingFarm] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const userMenuRef = useRef(null);
   const [isInviteRoute, setIsInviteRoute] = useState(() => (
     typeof window !== 'undefined' && window.location.pathname === '/invite'
   ));
+
+  useEffect(() => {
+    if (!isUserMenuOpen) return;
+    const handleOutside = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setIsUserMenuOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setIsUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isUserMenuOpen]);
 
   // Load live data from the SQLite Backend for the active farm
   const loadBackendData = useCallback(async (showLoading = false) => {
@@ -393,11 +413,11 @@ export default function App() {
   const unreadAlertsCount = alerts.filter(a => !a.acknowledged && (canSeeShadow || !a.isShadow)).length;
 
   const getRoleLabel = () => {
-    if (user?.isSystemAdmin) return tr('👑 مدير عام النظام', '👑 Administrateur système');
+    if (user?.isSystemAdmin) return tr('مدير عام النظام', 'Administrateur système');
     switch (role) {
-      case 'owner': return tr('🌾 مالك المزرعة', '🌾 Propriétaire');
-      case 'vet': return tr('🩺 طبيب بيطري', '🩺 Vétérinaire');
-      case 'farmer': return tr('🚜 مزارع ميداني', '🚜 Éleveur');
+      case 'owner': return tr('مالك المزرعة', 'Propriétaire');
+      case 'vet': return tr('طبيب بيطري', 'Vétérinaire');
+      case 'farmer': return tr('مزارع ميداني', 'Éleveur');
       default: return tr('عضو معتمد', 'Membre');
     }
   };
@@ -405,11 +425,11 @@ export default function App() {
   const getPageTitle = () => {
     switch (currentTab) {
       case 'farmer': return {
-        title: tr('واجهة الفلاح الميدانية البسيطة 🚜', 'Vue Éleveur simplifiée 🚜'),
-        subtitle: tr('موجز فوري بألوان واضحة بدون تعقيد تقني', 'Résumé visuel immédiat sans jargon technique')
+        title: tr('واجهة المزارع الميدانية', 'Vue Éleveur'),
+        subtitle: tr('موجز ميداني فوري لمتابعة الحالات اليومية', 'Résumé visuel immédiat pour le terrain')
       };
       case 'dashboard': return {
-        title: tr('لوحة القيادة والتحليلات المتقدمة', 'Tableau de bord & Analyses'),
+        title: tr('لوحة القيادة والتحليلات', 'Tableau de bord & Analyses'),
         subtitle: tr('نظرة عامة على حالة القطيع وبث أجهزة الـ ESP32 اللحظي', 'Vue d’ensemble du troupeau et flux ESP32 en temps réel')
       };
       case 'herd': return {
@@ -421,12 +441,12 @@ export default function App() {
         subtitle: tr('التنبيهات الصحية ومواسم الشبق', 'Alertes sanitaires et détection des chaleurs')
       };
       case 'quality': return {
-        title: tr('شاشة جودة وكفاءة التنبيهات 🎯', 'Qualité des alertes & IA 🎯'),
-        subtitle: tr('تقييم الحقيقة المرجعية (Ground Truth) وحساب فواصل الثقة الإحصائية', 'Évaluation terrain (Ground Truth) et intervalles de confiance')
+        title: tr('جودة وكفاءة التنبيهات', 'Qualité des alertes & IA'),
+        subtitle: tr('تقييم الحقيقة المرجعية (Ground Truth) وفواصل الثقة الإحصائية', 'Évaluation terrain (Ground Truth) et intervalles de confiance')
       };
       case 'devices': return {
         title: tr('أجهزة وأطواق التتبع (IoT ESP32)', 'Colliers & Capteurs IoT (ESP32)'),
-        subtitle: tr('مراقبة شحن البطاريات وجودة الإشارة', 'Suivi de la batterie et de la qualité du signal')
+        subtitle: tr('مراقبة شحن البطاريات وجودة الإشارة ومعرّفات الربط', 'Suivi de la batterie, du signal et de l’appairage')
       };
       case 'settings': return {
         title: tr('إعدادات النظام والمزرعة', 'Paramètres de la ferme et du système'),
@@ -464,147 +484,121 @@ export default function App() {
               <Menu size={22} />
             </button>
             <div className="top-title">
-              <h2>{title}</h2>
+              <div className="top-title-row">
+                <h2>{title}</h2>
+                <span
+                  className={`status-dot-sm ${isLiveConnected ? 'live' : 'connecting'}`}
+                  role="status"
+                  title={isLiveConnected ? tr('بث أطواق ESP32 متصل', 'Flux ESP32 connecté') : tr('جاري الاتصال بالأطواق...', 'Connexion aux colliers...')}
+                  aria-label={isLiveConnected ? tr('بث أطواق ESP32 متصل', 'Flux ESP32 connecté') : tr('جاري الاتصال بالأطواق', 'Connexion aux colliers')}
+                />
+                <span className="top-live-label">
+                  {isLiveConnected ? tr('بث مباشر', 'En direct') : tr('جاري الاتصال...', 'Connexion...')}
+                </span>
+              </div>
               <p>{subtitle}</p>
             </div>
           </div>
 
           <div className="top-actions">
-            {/* Language Toggle (AR / FR) */}
-            <button
-              type="button"
-              onClick={toggleLang}
-              className="action-btn"
-              title={tr('التبديل إلى الفرنسية', 'Passer en arabe')}
-              aria-label={tr('تبديل اللغة إلى الفرنسية', 'Changer la langue en arabe')}
-              style={{ minHeight: '44px', fontWeight: '800', fontFamily: 'var(--font-latin)', gap: '6px' }}
-            >
-              <Languages size={16} />
-              <span>{lang === 'ar' ? 'FR' : 'AR'}</span>
-            </button>
-
-            {/* Live ESP32 Collar Stream Status Indicator */}
-            <div className={`top-live-pill ${isLiveConnected ? 'live' : 'connecting'}`}>
-              <Radio size={16} className={isLiveConnected ? 'spin-icon' : ''} style={{ animationDuration: '3s' }} />
-              <span style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                background: isLiveConnected ? 'var(--success)' : 'var(--critical)',
-                boxShadow: isLiveConnected ? '0 0 8px var(--success)' : 'none'
-              }}></span>
-              <span>{isLiveConnected ? tr('بث أطواق ESP32 حي ومباشر', 'Flux ESP32 en direct') : tr('جاري الاتصال بالأطواق...', 'Connexion aux colliers...')}</span>
-            </div>
-
-            {/* Farm Switcher Dropdown */}
-            {memberships && memberships.length > 1 ? (
-              <div className="top-pill-box" style={{ padding: '4px 10px' }}>
-                <Building2 size={16} color="var(--primary)" />
-                <select
-                  value={activeFarmId || ''}
-                  onChange={handleFarmSwitch}
-                  disabled={switchingFarm}
-                  className="top-farm-select"
-                  aria-label={tr('تبديل المزرعة النشطة', 'Changer de ferme active')}
-                >
-                  {memberships.map(m => (
-                    <option key={m.farm_id} value={m.farm_id}>
-                      {m.farm_name || m.farm_id} ({m.role})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="top-pill-box">
-                <Building2 size={16} color="var(--primary)" />
-                <span>{activeFarm?.name || tr('المزرعة الحالية', 'Ferme actuelle')}</span>
-              </div>
-            )}
-
-            {/* User Profile Pill & Role Badge */}
-            <div className="top-pill-box" style={{ padding: '4px 10px' }}>
-              <div>
-                <div style={{ fontWeight: '800', color: 'var(--text-main)' }}>{user?.name}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{getRoleLabel()}</div>
-              </div>
-
+            {/* User Menu (Contains Farm info/switcher, View Switch, Language, Logout) */}
+            <div className="user-menu-wrapper" ref={userMenuRef}>
               <button
                 type="button"
-                onClick={logout}
-                title={tr('تسجيل الخروج من المنظومة', 'Se déconnecter')}
-                aria-label={tr('تسجيل الخروج من الحساب', 'Déconnexion')}
-                style={{
-                  background: 'var(--critical-light)',
-                  border: '1px solid var(--critical-border)',
-                  color: 'var(--critical)',
-                  padding: '8px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  minHeight: '44px',
-                  minWidth: '44px'
-                }}
+                className="user-menu-trigger"
+                onClick={() => setIsUserMenuOpen(prev => !prev)}
+                aria-expanded={isUserMenuOpen}
+                aria-haspopup="menu"
+                aria-label={tr('قائمة المستخدم والحساب', 'Menu utilisateur et compte')}
               >
-                <LogOut size={16} />
-              </button>
-            </div>
-
-            {/* Quick Switch Button between Farmer and Dashboard */}
-            {currentTab === 'farmer' ? (
-              <button 
-                onClick={() => setActiveTab('dashboard')} 
-                className="action-btn"
-                aria-label={tr('عرض التحليلات المتقدمة', 'Analyses avancées')}
-                style={{ background: 'var(--surface-subtle)', fontWeight: 'bold', minHeight: '44px' }}
-              >
-                <LayoutDashboard size={18} />
-                <span>{tr('عرض التحليلات المتقدمة', 'Analyses avancées')}</span>
-              </button>
-            ) : (
-              <button 
-                onClick={() => setActiveTab('farmer')} 
-                className="action-btn action-btn-primary"
-                aria-label={tr('العودة لواجهة الفلاح البسيطة', 'Vue Éleveur simplifiée')}
-                style={{ background: 'var(--warning)', borderColor: 'var(--warning-border)', minHeight: '44px' }}
-              >
-                <Tractor size={18} />
-                <span>{tr('العودة لواجهة الفلاح البسيطة 🚜', 'Vue Éleveur simplifiée 🚜')}</span>
-              </button>
-            )}
-
-            <button 
-              onClick={() => setActiveTab('alerts')} 
-              className="action-btn"
-              aria-label={tr(`مركز التنبيهات، لديك ${unreadAlertsCount} تنبيه مفتوح`, `Centre d’alertes, ${unreadAlertsCount} alerte(s) ouverte(s)`)}
-              style={{ position: 'relative', minHeight: '44px', minWidth: '44px', padding: '10px' }}
-              title={tr('التنبيهات المفتوحة', 'Alertes actives')}
-            >
-              <Bell size={18} />
-              {unreadAlertsCount > 0 && (
-                <span 
-                  aria-live="polite"
-                  style={{
-                    position: 'absolute',
-                    top: '-4px',
-                    right: '-4px',
-                    width: '18px',
-                    height: '18px',
-                    borderRadius: '50%',
-                    background: 'var(--critical)',
-                    color: 'white',
-                    fontSize: '10px',
-                    fontWeight: 'bold',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  {unreadAlertsCount > 99 ? '99+' : unreadAlertsCount}
+                <span className="user-avatar-badge" aria-hidden="true">
+                  <User size={15} />
                 </span>
+                <span className="user-menu-name">{user?.name || tr('الحساب', 'Compte')}</span>
+                <ChevronDown size={15} color="var(--ink-muted)" />
+              </button>
+
+              {isUserMenuOpen && (
+                <div className="user-menu-dropdown" role="menu">
+                  <div className="user-menu-header">
+                    <div style={{ fontSize: '14px', fontWeight: '800', color: 'var(--ink)' }}>{user?.name}</div>
+                    <div style={{ fontSize: '12px', color: 'var(--ink-muted)', fontWeight: '600' }}>{getRoleLabel()}</div>
+                  </div>
+
+                  <div className="user-menu-farm-box">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--ink-muted)', fontWeight: '700' }}>
+                      <Building2 size={14} color="var(--ink-muted)" />
+                      <span>{memberships && memberships.length > 1 ? tr('المزرعة النشطة', 'Ferme active') : (activeFarm?.name || tr('المزرعة الحالية', 'Ferme actuelle'))}</span>
+                    </div>
+                    {memberships && memberships.length > 1 && (
+                      <select
+                        value={activeFarmId || ''}
+                        onChange={(e) => {
+                          handleFarmSwitch(e);
+                          setIsUserMenuOpen(false);
+                        }}
+                        disabled={switchingFarm}
+                        className="top-farm-select"
+                        aria-label={tr('تبديل المزرعة النشطة', 'Changer de ferme active')}
+                      >
+                        {memberships.map(m => (
+                          <option key={m.farm_id} value={m.farm_id}>
+                            {m.farm_name || m.farm_id} ({m.role})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  <div className="user-menu-divider" />
+
+                  {currentTab === 'farmer' ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="user-menu-item"
+                      onClick={() => { setActiveTab('dashboard'); setIsUserMenuOpen(false); }}
+                    >
+                      <LayoutDashboard size={16} color="var(--ink-muted)" />
+                      <span>{tr('عرض التحليلات المتقدمة', 'Analyses avancées')}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="user-menu-item"
+                      onClick={() => { setActiveTab('farmer'); setIsUserMenuOpen(false); }}
+                    >
+                      <Tractor size={16} color="var(--ink-muted)" />
+                      <span>{tr('واجهة المزارع الميدانية', 'Vue Éleveur')}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="user-menu-item"
+                    onClick={() => { toggleLang(); setIsUserMenuOpen(false); }}
+                  >
+                    <Languages size={16} color="var(--ink-muted)" />
+                    <span>{lang === 'ar' ? tr('اللغة: الفرنسية (FR)', 'Langue : Français (FR)') : tr('اللغة: العربية (AR)', 'Langue : Arabe (AR)')}</span>
+                  </button>
+
+                  <div className="user-menu-divider" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="user-menu-item is-muted"
+                    onClick={() => { setIsUserMenuOpen(false); logout(); }}
+                    aria-label={tr('تسجيل الخروج من الحساب', 'Déconnexion')}
+                  >
+                    <LogOut size={16} color="var(--ink-muted)" />
+                    <span>{tr('تسجيل الخروج', 'Se déconnecter')}</span>
+                  </button>
+                </div>
               )}
-            </button>
+            </div>
           </div>
         </header>
 
