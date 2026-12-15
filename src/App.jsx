@@ -35,9 +35,6 @@ const SuspenseLoader = () => (
 
 import { 
   Bell, 
-  Tractor, 
-  LayoutDashboard, 
-  Radio, 
   LogOut, 
   Building2, 
   AlertCircle,
@@ -393,11 +390,11 @@ export default function App() {
   const unreadAlertsCount = alerts.filter(a => !a.acknowledged && (canSeeShadow || !a.isShadow)).length;
 
   const getRoleLabel = () => {
-    if (user?.isSystemAdmin) return tr('👑 مدير عام النظام', '👑 Administrateur système');
+    if (user?.isSystemAdmin) return tr('مدير عام النظام', 'Administrateur système');
     switch (role) {
-      case 'owner': return tr('🌾 مالك المزرعة', '🌾 Propriétaire');
-      case 'vet': return tr('🩺 طبيب بيطري', '🩺 Vétérinaire');
-      case 'farmer': return tr('🚜 مزارع ميداني', '🚜 Éleveur');
+      case 'owner': return tr('مالك المزرعة', 'Propriétaire');
+      case 'vet': return tr('طبيب بيطري', 'Vétérinaire');
+      case 'farmer': return tr('مزارع ميداني', 'Éleveur');
       default: return tr('عضو معتمد', 'Membre');
     }
   };
@@ -405,7 +402,7 @@ export default function App() {
   const getPageTitle = () => {
     switch (currentTab) {
       case 'farmer': return {
-        title: tr('واجهة الفلاح الميدانية البسيطة 🚜', 'Vue Éleveur simplifiée 🚜'),
+        title: tr('واجهة الفلاح الميدانية البسيطة', 'Vue Éleveur simplifiée'),
         subtitle: tr('موجز فوري بألوان واضحة بدون تعقيد تقني', 'Résumé visuel immédiat sans jargon technique')
       };
       case 'dashboard': return {
@@ -421,7 +418,7 @@ export default function App() {
         subtitle: tr('التنبيهات الصحية ومواسم الشبق', 'Alertes sanitaires et détection des chaleurs')
       };
       case 'quality': return {
-        title: tr('شاشة جودة وكفاءة التنبيهات 🎯', 'Qualité des alertes & IA 🎯'),
+        title: tr('شاشة جودة وكفاءة التنبيهات', 'Qualité des alertes & IA'),
         subtitle: tr('تقييم الحقيقة المرجعية (Ground Truth) وحساب فواصل الثقة الإحصائية', 'Évaluation terrain (Ground Truth) et intervalles de confiance')
       };
       case 'devices': return {
@@ -484,22 +481,20 @@ export default function App() {
             </button>
 
             {/* Live ESP32 Collar Stream Status Indicator */}
-            <div className={`top-live-pill ${isLiveConnected ? 'live' : 'connecting'}`}>
-              <Radio size={16} className={isLiveConnected ? 'spin-icon' : ''} style={{ animationDuration: '3s' }} />
-              <span style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                background: isLiveConnected ? 'var(--success)' : 'var(--critical)',
-                boxShadow: isLiveConnected ? '0 0 8px var(--success)' : 'none'
-              }}></span>
-              <span>{isLiveConnected ? tr('بث أطواق ESP32 حي ومباشر', 'Flux ESP32 en direct') : tr('جاري الاتصال بالأطواق...', 'Connexion aux colliers...')}</span>
+            <div
+              className={`top-live-pill ${isLiveConnected ? 'live' : 'connecting'}`}
+              role="status"
+              title={isLiveConnected ? tr('بث أطواق ESP32 حي ومباشر', 'Flux ESP32 en direct') : tr('جاري الاتصال بالأطواق...', 'Connexion aux colliers...')}
+            >
+              <span className={`live-dot ${isLiveConnected ? 'ok' : 'wait'}`} aria-hidden="true"></span>
+              <span className="top-live-text">{isLiveConnected ? tr('مباشر', 'En direct') : tr('جاري الاتصال...', 'Connexion...')}</span>
+              <span className="sr-only">{isLiveConnected ? tr('بث أطواق ESP32 حي ومباشر', 'Flux ESP32 en direct') : tr('جاري الاتصال بالأطواق', 'Connexion aux colliers')}</span>
             </div>
 
             {/* Farm Switcher Dropdown */}
             {memberships && memberships.length > 1 ? (
-              <div className="top-pill-box" style={{ padding: '4px 10px' }}>
-                <Building2 size={16} color="var(--primary)" />
+              <div className="top-pill-box top-farm-box" style={{ padding: '4px 10px' }}>
+                <Building2 size={16} color="var(--text-dim)" />
                 <select
                   value={activeFarmId || ''}
                   onChange={handleFarmSwitch}
@@ -515,8 +510,8 @@ export default function App() {
                 </select>
               </div>
             ) : (
-              <div className="top-pill-box">
-                <Building2 size={16} color="var(--primary)" />
+              <div className="top-pill-box top-farm-box">
+                <Building2 size={16} color="var(--text-dim)" />
                 <span>{activeFarm?.name || tr('المزرعة الحالية', 'Ferme actuelle')}</span>
               </div>
             )}
@@ -533,46 +528,11 @@ export default function App() {
                 onClick={logout}
                 title={tr('تسجيل الخروج من المنظومة', 'Se déconnecter')}
                 aria-label={tr('تسجيل الخروج من الحساب', 'Déconnexion')}
-                style={{
-                  background: 'var(--critical-light)',
-                  border: '1px solid var(--critical-border)',
-                  color: 'var(--critical)',
-                  padding: '8px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  minHeight: '44px',
-                  minWidth: '44px'
-                }}
+                className="ghost-icon-btn"
               >
                 <LogOut size={16} />
               </button>
             </div>
-
-            {/* Quick Switch Button between Farmer and Dashboard */}
-            {currentTab === 'farmer' ? (
-              <button 
-                onClick={() => setActiveTab('dashboard')} 
-                className="action-btn"
-                aria-label={tr('عرض التحليلات المتقدمة', 'Analyses avancées')}
-                style={{ background: 'var(--surface-subtle)', fontWeight: 'bold', minHeight: '44px' }}
-              >
-                <LayoutDashboard size={18} />
-                <span>{tr('عرض التحليلات المتقدمة', 'Analyses avancées')}</span>
-              </button>
-            ) : (
-              <button 
-                onClick={() => setActiveTab('farmer')} 
-                className="action-btn action-btn-primary"
-                aria-label={tr('العودة لواجهة الفلاح البسيطة', 'Vue Éleveur simplifiée')}
-                style={{ background: 'var(--warning)', borderColor: 'var(--warning-border)', minHeight: '44px' }}
-              >
-                <Tractor size={18} />
-                <span>{tr('العودة لواجهة الفلاح البسيطة 🚜', 'Vue Éleveur simplifiée 🚜')}</span>
-              </button>
-            )}
 
             <button 
               onClick={() => setActiveTab('alerts')} 

@@ -6,7 +6,6 @@ import {
   Bell, 
   Cpu, 
   Sliders, 
-  Radio,
   ShieldCheck,
   X
 } from 'lucide-react';
@@ -24,7 +23,7 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
   useModalAccessibility({ isOpen: Boolean(isOpen), onClose, modalRef: drawerRef });
 
   const menuItems = [
-    { id: 'farmer', label: tr('وضع الفلاح البسيط 🚜', 'Mode Éleveur 🚜'), icon: Tractor, isFarmer: true },
+    { id: 'farmer', label: tr('وضع الفلاح البسيط', 'Mode Éleveur'), icon: Tractor, isFarmer: true },
     { id: 'dashboard', label: tr('لوحة القيادة والتحليلات', 'Tableau de bord'), icon: LayoutDashboard },
     { id: 'herd', label: tr('إدارة قطيع الأبقار', 'Gestion du troupeau'), icon: Users },
     { id: 'alerts', label: tr('مركز التنبيهات والإنذار', 'Centre d’alertes'), icon: Bell, badge: unreadAlertsCount },
@@ -83,7 +82,7 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
                 }}
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
-                className={`nav-item ${isActive ? 'active' : ''} ${item.isFarmer ? 'highlight-farmer' : ''}`}
+                className={`nav-item ${isActive ? 'active' : ''} ${item.isFarmer ? 'is-farmer' : ''}`}
                 style={{ minHeight: '44px' }}
               >
                 <Icon size={20} />
@@ -100,12 +99,11 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
           <div className="iot-status-pill">
             <div className="status-dot"></div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '13px', fontWeight: '800', color: 'var(--success-text)' }}>{tr('بث IoT مباشر', 'Flux IoT en direct')}</div>
+              <div style={{ fontSize: '13px', fontWeight: '800', color: 'var(--text-main)' }}>{tr('الأطواق المتصلة', 'Colliers connectés')}</div>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                {tr(`${collarsOnline} / ${collarsTotal} طوق متصل`, `${collarsOnline} / ${collarsTotal} collier(s) actif(s)`)}
+                {tr(`${collarsOnline} من ${collarsTotal}`, `${collarsOnline} sur ${collarsTotal}`)}
               </div>
             </div>
-            <Radio size={16} color="var(--primary)" />
           </div>
         </div>
       </aside>

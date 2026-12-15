@@ -183,7 +183,7 @@ export default function DevicesView({ devices = [], onAddCowClick, onRefresh }) 
             <div className="metric-value">{standbyCount + offlineCount}</div>
             <div className="metric-sub">{tr(`استعداد: ${standbyCount} | منقطعة: ${offlineCount}`, `Veille : ${standbyCount} | Hors ligne : ${offlineCount}`)}</div>
           </div>
-          <div className="metric-icon-box" style={{ background: 'var(--cyan-light)', color: 'var(--cyan)' }}>
+          <div className="metric-icon-box" style={{ background: 'var(--icon-neutral-bg)', color: 'var(--icon-neutral)' }}>
             <Cpu size={24} />
           </div>
         </div>

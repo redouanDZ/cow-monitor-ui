@@ -248,7 +248,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
               {/* Group & Collar Info */}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', background: 'var(--surface-subtle)', padding: '8px 12px', borderRadius: 'var(--radius-sm)' }}>
                 <span style={{ color: 'var(--text-muted)' }}>{tLabel(cow.group)}</span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--cyan)' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--text-dim)' }}>
                   <Radio size={12} />
                   {cow.deviceId}
                 </span>
@@ -322,7 +322,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                     {cow.activityIndex ?? '—'} {tr('نقطة', 'pts')}
                   </td>
                   <td data-label={tr('إنتاج الحليب', 'Lait')} style={{ fontWeight: 'bold' }}>{cow.dailyMilkYield} L</td>
-                  <td data-label={tr('طوق ESP32', 'Collier ESP32')} style={{ fontFamily: 'var(--font-latin)', color: 'var(--cyan)' }}>{cow.deviceId}</td>
+                  <td data-label={tr('طوق ESP32', 'Collier ESP32')} style={{ fontFamily: 'var(--font-latin)', color: 'var(--text-dim)' }}>{cow.deviceId}</td>
                   <td data-label={tr('البطارية', 'Batterie')} style={{ color: cow.collarBattery < 20 ? 'var(--warning)' : 'inherit' }}>{cow.collarBattery}%</td>
                   <td data-label={tr('إجراءات', 'Actions')}>
                     <button 

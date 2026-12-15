@@ -16,6 +16,10 @@ import { useLanguage } from '../context/useLanguage';
 export default function DashboardView({ farmStats, cows = [], onSelectCow, setActiveTab }) {
   const { tr } = useLanguage();
   const stats = farmStats || {};
+  // اللون = معنى: بطاقة المؤشر تتلوّن فقط عند قيمة تستدعي الانتباه، وإلا تبقى محايدة (الصفر السليم ليس أحمر)
+  const NEUTRAL_BOX = { background: 'var(--icon-neutral-bg)', color: 'var(--icon-neutral)' };
+  const toneBox = (active, kind) => (active ? { background: `var(--${kind}-light)`, color: `var(--${kind})` } : NEUTRAL_BOX);
+  const toneText = (active, kind) => (active ? { color: `var(--${kind}-text)` } : { color: 'var(--text-muted)' });
   const criticalCows = cows.filter(c => c.status === 'treatment' || c.status === 'estrus');
   const avgTemp = cows.length > 0
     ? (cows.reduce((sum, c) => sum + (Number(c.temperature) || 38.5), 0) / cows.length).toFixed(1)
@@ -51,7 +55,6 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
       ? [{ x: 250, y: Math.max(25, Math.min(155, Math.round(145 - (((Number(sampleCows[0].temperature) || 38.5) - 37.5) / 3.5) * 105))) }]
       : [];
   const tempPath = tempPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-  const tempArea = tempPoints.length > 1 ? `${tempPath} L 500 170 L 0 170 Z` : '';
 
   return (
     <div className="content-body">
@@ -83,12 +86,12 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
           <div className="metric-info">
             <h4>{tr('إجمالي القطيع المفحوص', 'Effectif total suivi')}</h4>
             <div className="metric-value">{stats.totalCows ?? cows.length}</div>
-            <div className="metric-sub" style={{ color: 'var(--primary)' }}>
+            <div className="metric-sub" style={{ color: 'var(--text-muted)' }}>
               <ArrowUpRight size={14} />
               <span>{stats.milkingCows ?? 0} {tr('بقرة في مرحلة الحلب', 'vache(s) en lactation')}</span>
             </div>
           </div>
-          <div className="metric-icon-box" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
+          <div className="metric-icon-box" style={NEUTRAL_BOX}>
             <Users size={24} />
           </div>
         </div>
@@ -97,12 +100,12 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
           <div className="metric-info">
             <h4>{tr('متوسط الإنتاج اليومي للحليب', 'Production laitière moy./jour')}</h4>
             <div className="metric-value">{stats.avgMilkYield ?? 0} <span style={{ fontSize: '16px', fontWeight: 'normal' }}>{tr('لتر/بقرة', 'L/vache')}</span></div>
-            <div className="metric-sub" style={{ color: 'var(--cyan)' }}>
+            <div className="metric-sub" style={{ color: 'var(--text-muted)' }}>
               <TrendingUp size={14} />
               <span>{tr('متصل:', 'En ligne :')} {stats.collarsOnline ?? 0} / {stats.collarsTotal ?? 0} {tr('طوق', 'collier(s)')}</span>
             </div>
           </div>
-          <div className="metric-icon-box" style={{ background: 'var(--cyan-light)', color: 'var(--cyan)' }}>
+          <div className="metric-icon-box" style={NEUTRAL_BOX}>
             <Milk size={24} />
           </div>
         </div>
@@ -110,13 +113,13 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
         <div className="metric-card">
           <div className="metric-info">
             <h4>{tr('كشف حالات الشبق (Estrus)', 'Détection des chaleurs (Estrus)')}</h4>
-            <div className="metric-value" style={{ color: 'var(--warning)' }}>{stats.estrusDetected ?? 0}</div>
-            <div className="metric-sub" style={{ color: 'var(--warning)' }}>
+            <div className="metric-value" style={(stats.estrusDetected ?? 0) > 0 ? toneText(true, 'warning') : undefined}>{stats.estrusDetected ?? 0}</div>
+            <div className="metric-sub" style={toneText((stats.estrusDetected ?? 0) > 0, 'warning')}>
               <Flame size={14} />
               <span>{tr('جاهزة للتلقيح الفوري', 'Prêtes pour insémination')}</span>
             </div>
           </div>
-          <div className="metric-icon-box" style={{ background: 'var(--warning-light)', color: 'var(--warning)' }}>
+          <div className="metric-icon-box" style={toneBox((stats.estrusDetected ?? 0) > 0, 'warning')}>
             <Flame size={24} />
           </div>
         </div>
@@ -124,13 +127,13 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
         <div className="metric-card">
           <div className="metric-info">
             <h4>{tr('حالات صحية تحت المتابعة', 'Cas sanitaires à suivre')}</h4>
-            <div className="metric-value" style={{ color: 'var(--critical)' }}>{stats.cowsUnderTreatment ?? 0}</div>
-            <div className="metric-sub" style={{ color: 'var(--critical)' }}>
+            <div className="metric-value" style={(stats.cowsUnderTreatment ?? 0) > 0 ? toneText(true, 'critical') : undefined}>{stats.cowsUnderTreatment ?? 0}</div>
+            <div className="metric-sub" style={toneText((stats.cowsUnderTreatment ?? 0) > 0, 'critical')}>
               <AlertTriangle size={14} />
               <span>{tr('اشتباه حمى والتهاب ضرع', 'Suspicion fièvre / mammite')}</span>
             </div>
           </div>
-          <div className="metric-icon-box" style={{ background: 'var(--critical-light)', color: 'var(--critical)' }}>
+          <div className="metric-icon-box" style={toneBox((stats.cowsUnderTreatment ?? 0) > 0, 'critical')}>
             <HeartPulse size={24} />
           </div>
         </div>
@@ -145,8 +148,8 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
               <h3 style={{ fontSize: '17px', fontWeight: '700' }}>{tr('مؤشرات القطيع الحيوية (درجة الحرارة ومؤشر الحركة)', 'Constantes du troupeau (Température & Activité)')}</h3>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{tr('متوسط القياسات الحية المستلمة من أطواق ESP32 على مدار اليوم', 'Moyenne des mesures reçues des colliers ESP32')}</p>
             </div>
-            <span className="badge" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
-              {tr('مباشر (تحديث كل 30 ثانية)', 'En direct (30s)')}
+            <span className="badge" style={{ background: 'var(--icon-neutral-bg)', color: 'var(--text-muted)' }}>
+              {tr('يتحدث كل 30 ثانية', 'Actualisé toutes les 30 s')}
             </span>
           </div>
 
@@ -160,12 +163,8 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
             <svg viewBox="0 0 500 180" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
               <defs>
                 <linearGradient id="greenGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.4" />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
-                </linearGradient>
-                <linearGradient id="cyanGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#06b6d4" stopOpacity="0.3" />
-                  <stop offset="100%" stopColor="#06b6d4" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.0" />
                 </linearGradient>
               </defs>
 
@@ -176,15 +175,14 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
 
               {/* Area 1: Activity / Movement */}
               {actArea && <path d={actArea} fill="url(#greenGrad)" />}
-              {actPath && <path d={actPath} fill="none" stroke="#10b981" strokeWidth="3" />}
+              {actPath && <path d={actPath} fill="none" stroke="var(--primary)" strokeWidth="3" />}
 
-              {/* Area 2: Temperature Baseline */}
-              {tempArea && <path d={tempArea} fill="url(#cyanGrad)" />}
-              {tempPath && <path d={tempPath} fill="none" stroke="#06b6d4" strokeWidth="2.5" strokeDasharray="2" />}
+              {/* خط الحرارة: منقّط ورمادي (أسلوب مختلف عن الحركة) بلا تعبئة لتخفيف الازدحام */}
+              {tempPath && <path d={tempPath} fill="none" stroke="var(--chart-secondary)" strokeWidth="2.5" strokeDasharray="1 6" strokeLinecap="round" />}
 
               {/* Data points */}
               {actPoints.map((p, idx) => (
-                <circle key={idx} cx={p.x} cy={p.y} r="4.5" fill="#10b981" stroke="var(--bg-card)" strokeWidth="2" />
+                <circle key={idx} cx={p.x} cy={p.y} r="4.5" fill="var(--primary)" stroke="var(--bg-card)" strokeWidth="2" />
               ))}
             </svg>
 
@@ -192,18 +190,22 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
             <div style={{ display: 'flex', justifyContent: sampleCows.length > 1 ? 'space-between' : 'center', color: 'var(--text-dim)', fontSize: '12px', marginTop: '8px' }}>
               {sampleCows.map(c => <span key={c.id}>#{c.tagNumber}</span>)}
             </div>
+
           </div>
           )}
 
           {/* Chart Legend */}
           <div style={{ display: 'flex', gap: '24px', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-card)', fontSize: '13px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ width: '12px', height: '12px', background: '#10b981', borderRadius: '3px' }}></span>
+              <span aria-hidden="true" style={{ width: '22px', height: 0, borderTop: '3px solid var(--primary)', borderRadius: '2px' }}></span>
               <span>{tr(`متوسط مؤشر الحركة (${avgAct} نقطة)`, `Activité moyenne (${avgAct} pts)`)}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ width: '12px', height: '12px', background: '#06b6d4', borderRadius: '3px' }}></span>
+              <span aria-hidden="true" style={{ width: '22px', height: 0, borderTop: '3px dotted var(--chart-secondary)' }}></span>
               <span>{tr(`معدل حرارة القطيع (${avgTemp}°C)`, `Température moy. (${avgTemp}°C)`)}</span>
+            </div>
+            <div style={{ flexBasis: '100%', color: 'var(--text-dim)', fontSize: '12px' }}>
+              {tr('كل نقطة تمثل بقرة؛ مقياسا الحركة والحرارة مستقلان', 'Chaque point = une vache ; les échelles activité et température sont indépendantes')}
             </div>
           </div>
         </div>
