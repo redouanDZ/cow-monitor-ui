@@ -14,6 +14,7 @@ import { api } from '../services/api';
 import { useAuth } from '../context/useAuth';
 import { useLanguage } from '../context/useLanguage';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
+import CowTelemetryChart from './CowTelemetryChart';
 
 const EVENT_TYPE_LABELS = {
   estrus: { ar: 'شياع / شبق (Estrus)', fr: 'Chaleurs (Estrus)' },
@@ -481,6 +482,8 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                 {tr('معرف الطوق:', 'ID Collier :')} <strong style={{ color: 'var(--text-main)' }}>{currentCow.deviceId}</strong> | {tr('آخر تحديث:', 'Dernière mise à jour :')} {tLastCheck(currentCow.lastCheck)}
               </p>
             </div>
+
+            <CowTelemetryChart cowId={currentCow.id} />
 
             {Array.isArray(currentCow.history) && currentCow.history.length > 0 && (
               <div className="glass-card" style={{ padding: '16px' }}>

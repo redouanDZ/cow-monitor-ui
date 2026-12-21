@@ -240,6 +240,10 @@ export const api = {
     return res && res.success ? res.cow : null;
   },
 
+  async getCowTelemetry(cowId, hours = 24) {
+    return await apiRequest(`/telemetry/cow/${encodeURIComponent(cowId)}?hours=${encodeURIComponent(hours)}`);
+  },
+
   async addCow(cowData) {
     return await apiRequest('/cows', {
       method: 'POST',

@@ -151,22 +151,55 @@ export function createTelemetryRouter(broadcast) {
         return res.status(404).json({ success: false, error: 'البقرة غير موجودة في هذه المزرعة' });
       }
 
-      // Query actually uses the hours parameter!
-      const records = db.prepare(`
-        SELECT 
-          temperature as temp, 
-          ambient_temperature as ambientTemp,
-          rumination, 
-          activity_index as activity, 
-          battery, 
-          rssi, 
-          recorded_at as time
+      const MAX_POINTS = 500;
+      const { total } = db.prepare(`
+        SELECT COUNT(*) as total
         FROM telemetry_records
         WHERE cow_id = ? AND farm_id = ?
           AND datetime(recorded_at) >= datetime('now', '-' || ? || ' hours')
-        ORDER BY datetime(recorded_at) ASC
-        LIMIT 500
-      `).all(cow.id, farmId, hours);
+      `).get(cow.id, farmId, hours);
+
+      let records;
+      if (total <= MAX_POINTS) {
+        records = db.prepare(`
+          SELECT 
+            temperature as temp, 
+            ambient_temperature as ambientTemp,
+            rumination, 
+            activity_index as activity, 
+            battery, 
+            rssi, 
+            recorded_at as time
+          FROM telemetry_records
+          WHERE cow_id = ? AND farm_id = ?
+            AND datetime(recorded_at) >= datetime('now', '-' || ? || ' hours')
+          ORDER BY datetime(recorded_at) ASC
+        `).all(cow.id, farmId, hours);
+      } else {
+        // Time-bucket downsampling keeps full window coverage (including latest readings) within MAX_POINTS
+        const bucketSeconds = Math.max(60, Math.ceil((hours * 3600) / (MAX_POINTS - 20)));
+        records = db.prepare(`
+          SELECT temp, ambientTemp, rumination, activity, battery, rssi, time
+          FROM (
+            SELECT
+              (CAST(strftime('%s', recorded_at) AS INTEGER) / CAST(? AS INTEGER)) as bucket,
+              ROUND(AVG(temperature), 2) as temp,
+              ROUND(AVG(ambient_temperature), 2) as ambientTemp,
+              CAST(ROUND(AVG(rumination), 0) AS INTEGER) as rumination,
+              CAST(ROUND(AVG(activity_index), 0) AS INTEGER) as activity,
+              CAST(ROUND(AVG(battery), 0) AS INTEGER) as battery,
+              CAST(ROUND(AVG(rssi), 0) AS INTEGER) as rssi,
+              MAX(recorded_at) as time
+            FROM telemetry_records
+            WHERE cow_id = ? AND farm_id = ?
+              AND datetime(recorded_at) >= datetime('now', '-' || ? || ' hours')
+            GROUP BY bucket
+            ORDER BY bucket DESC
+            LIMIT ?
+          )
+          ORDER BY bucket ASC
+        `).all(bucketSeconds, cow.id, farmId, hours, MAX_POINTS);
+      }
 
       return res.json({ 
         success: true, 
