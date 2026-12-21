@@ -5,7 +5,8 @@ import {
   analyzeEstrus, 
   predictHealthRisks, 
   predictCalvingOnset, 
-  detectEarlyLameness 
+  detectEarlyLameness,
+  resolveEstrusStage
 } from '../ai/predictiveEngine.js';
 import {
   validateIdParam,
@@ -54,6 +55,7 @@ export function createCowsRouter(broadcast) {
           activity_index as activityIndex,
           health_score as healthScore,
           estrus_probability as estrusProbability,
+          estrus_started_at as estrusStartedAt,
           last_check as lastCheck
         FROM cows
         WHERE farm_id = ?
@@ -65,6 +67,18 @@ export function createCowsRouter(broadcast) {
         END,
         tag_number ASC
       `).all(farmId);
+
+      const nowMs = Date.now();
+      for (const cow of cows) {
+        if (cow.status === 'estrus') {
+          cow.estrusStage = resolveEstrusStage({
+            estrusStartedAt: cow.estrusStartedAt,
+            nowMs
+          });
+        } else {
+          cow.estrusStage = null;
+        }
+      }
 
       return res.json({ success: true, cows });
     } catch (err) {
@@ -99,6 +113,7 @@ export function createCowsRouter(broadcast) {
           activity_index as activityIndex,
           health_score as healthScore,
           estrus_probability as estrusProbability,
+          estrus_started_at as estrusStartedAt,
           last_check as lastCheck
         FROM cows
         WHERE id = ? AND farm_id = ?

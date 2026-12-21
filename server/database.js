@@ -650,6 +650,13 @@ export function initDatabase() {
     }
   }
 
+  // Safe migration for real estrus cycle onset tracking (enables live stage progression)
+  try {
+    db.prepare('ALTER TABLE cows ADD COLUMN estrus_started_at DATETIME DEFAULT NULL').run();
+  } catch {
+    // Column already exists
+  }
+
   // Ensure all existing devices have a unique strong secret_key
   const devicesWithoutSecret = db.prepare("SELECT id, device_id FROM devices WHERE secret_key IS NULL OR secret_key = ''").all();
   const updateDeviceSecret = db.prepare('UPDATE devices SET secret_key = ? WHERE id = ?');

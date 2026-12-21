@@ -302,6 +302,11 @@ export function processCowTelemetry({
     healthScore = Math.min(96, healthScore + 10);
   }
 
+  // Track real estrus onset timestamp so stage progression works accurately over time
+  const estrusStartedAt = newStatus === 'estrus'
+    ? (cow.estrus_started_at || _recordedAt || new Date().toISOString())
+    : null;
+
   // 5. Update Cow record strictly without fake fallbacks
   db.prepare(`
     UPDATE cows SET
@@ -315,12 +320,13 @@ export function processCowTelemetry({
       status_label = ?,
       health_score = ?,
       estrus_probability = ?,
+      estrus_started_at = ?,
       last_check = ?,
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ? AND farm_id = ?
   `).run(
     tempVal, ambientTempVal, rumVal, actVal, batVal, rssiVal,
-    newStatus, newStatusLabel, healthScore, estrusProb,
+    newStatus, newStatusLabel, healthScore, estrusProb, estrusStartedAt,
     `الآن (${networkMode})`,
     cow.id, targetFarmId
   );
@@ -341,6 +347,7 @@ export function processCowTelemetry({
       statusLabel: newStatusLabel,
       healthScore,
       estrusProbability: estrusProb,
+      estrusStartedAt,
       networkMode,
       lastCheck: `الآن (${networkMode})`
     }

@@ -53,6 +53,73 @@ export function getCowBaseline(cowId, cowFallback = {}) {
   };
 }
 
+export const ESTRUS_WINDOW = {
+  optimalStartHours: 6.0,
+  optimalEndHours: 16.0,
+  expiryHours: 22.0
+};
+
+function parseEstrusTimestampMs(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.getTime();
+  }
+  const str = String(value).trim();
+  if (!str) return null;
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(str)
+    ? `${str.replace(' ', 'T')}Z`
+    : str;
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? null : d.getTime();
+}
+
+/**
+ * Pure, DB-free helper that resolves the current estrus sub-stage from elapsed hours.
+ */
+export function resolveEstrusStage({ estrusStartedAt = null, nowMs = Date.now(), fallbackHours = 8.0 } = {}) {
+  const startMs = parseEstrusTimestampMs(estrusStartedAt);
+  const hoursSinceOnset = startMs !== null
+    ? Math.max(0, (nowMs - startMs) / 3600000)
+    : fallbackHours;
+
+  const remainingHoursInWindow = Math.max(0, Math.round(ESTRUS_WINDOW.expiryHours - hoursSinceOnset));
+
+  if (hoursSinceOnset < ESTRUS_WINDOW.optimalStartHours) {
+    return {
+      timingUrgency: 'prepare',
+      stageLabel: '⏳ بداية طور الهياج (Pre-Ovulation) - تجهيز قشة التلقيح',
+      conceptionRate: 45,
+      hoursSinceOnset: Number(hoursSinceOnset.toFixed(1)),
+      hoursRemaining: remainingHoursInWindow
+    };
+  }
+  if (hoursSinceOnset <= ESTRUS_WINDOW.optimalEndHours) {
+    return {
+      timingUrgency: 'optimal_now',
+      stageLabel: '🔥 ذروة الخصوبة الفائقة (النافذة الذهبية للتلقيح الاصطناعي)',
+      conceptionRate: 92,
+      hoursSinceOnset: Number(hoursSinceOnset.toFixed(1)),
+      hoursRemaining: remainingHoursInWindow
+    };
+  }
+  if (hoursSinceOnset <= ESTRUS_WINDOW.expiryHours) {
+    return {
+      timingUrgency: 'late',
+      stageLabel: '⚠️ نافذة متأخرة للتلقيح (Late Metestrus)',
+      conceptionRate: 58,
+      hoursSinceOnset: Number(hoursSinceOnset.toFixed(1)),
+      hoursRemaining: remainingHoursInWindow
+    };
+  }
+  return {
+    timingUrgency: 'expired',
+    stageLabel: 'انتهت فترة الإباضة المثالية',
+    conceptionRate: 20,
+    hoursSinceOnset: Number(hoursSinceOnset.toFixed(1)),
+    hoursRemaining: 0
+  };
+}
+
 /**
  * 2. خوارزمية كشف الشبق والنافذة الذهبية للتلقيح الاصطناعي (Estrus & Golden Window)
  * مبنية على القاعدة البيطرية الدولية (AM-PM Insemination Timing Rule)
@@ -73,40 +140,26 @@ export function analyzeEstrus(cow, customBaseline = null) {
   const estrusProbability = Math.min(99, Math.max(3, Math.round(rawProb * 100)));
 
   const isHeatConfirmed = zActivity >= 2.0 && (zTemp >= 0.8 || zActivity >= 3.0);
-
-  // AM-PM Insemination Window Calculation
-  // Biological norm: Peak sustained spike typically detected ~8 hours from behavioral onset
-  const estimatedHoursSinceOnset = isHeatConfirmed ? 8.0 : 0;
-  const optimalWindowStart = 6.0;   // 6h post-onset
-  const optimalWindowPeakEnd = 16.0; // 16h post-onset (Golden Peak)
-  const windowExpiry = 22.0;         // 22h post-onset
+  const estrusStartedAt = cow.estrus_started_at ?? cow.estrusStartedAt ?? null;
 
   let remainingHoursInWindow = 0;
   let conceptionRate = 15;
   let stageLabel = 'طبيعي (خارج دورة الشبق)';
   let timingUrgency = 'none';
+  let hoursSinceOnset = 0;
 
   const isActiveEstrus = isHeatConfirmed || cow.status === 'estrus' || estrusProbability >= 70;
   if (isActiveEstrus) {
-    remainingHoursInWindow = Math.max(0, Math.round(windowExpiry - estimatedHoursSinceOnset));
-
-    if (estimatedHoursSinceOnset < optimalWindowStart) {
-      stageLabel = '⏳ بداية طور الهياج (Pre-Ovulation) - تجهيز قشة التلقيح';
-      conceptionRate = 45;
-      timingUrgency = 'prepare';
-    } else if (estimatedHoursSinceOnset <= optimalWindowPeakEnd) {
-      stageLabel = '🔥 ذروة الخصوبة الفائقة (النافذة الذهبية للتلقيح الاصطناعي)';
-      conceptionRate = 92;
-      timingUrgency = 'optimal_now';
-    } else if (estimatedHoursSinceOnset <= windowExpiry) {
-      stageLabel = '⚠️ نافذة متأخرة للتلقيح (Late Metestrus)';
-      conceptionRate = 58;
-      timingUrgency = 'late';
-    } else {
-      stageLabel = 'انتهت فترة الإباضة المثالية';
-      conceptionRate = 20;
-      timingUrgency = 'expired';
-    }
+    // Use real estrus onset timestamp when available; preserve 8.0h biological norm fallback when absent
+    const resolved = resolveEstrusStage({
+      estrusStartedAt,
+      fallbackHours: isHeatConfirmed || cow.status === 'estrus' ? 8.0 : 0
+    });
+    timingUrgency = resolved.timingUrgency;
+    stageLabel = resolved.stageLabel;
+    conceptionRate = resolved.conceptionRate;
+    remainingHoursInWindow = resolved.hoursRemaining;
+    hoursSinceOnset = resolved.hoursSinceOnset;
   }
 
   return {
@@ -114,6 +167,8 @@ export function analyzeEstrus(cow, customBaseline = null) {
     estrusProbability,
     stage: stageLabel,
     timingUrgency,
+    estrusStartedAt,
+    hoursSinceOnset,
     zScores: {
       activity: zActivity,
       temperature: zTemp
@@ -125,7 +180,9 @@ export function analyzeEstrus(cow, customBaseline = null) {
       hoursRemaining: remainingHoursInWindow,
       conceptionRate,
       recommendedTiming: isActiveEstrus
-        ? `أفضل وقت للتلقيح: خلال الـ ${remainingHoursInWindow} ساعة القادمة (نسبة نجاح الإخصاب المتوقعة: ${conceptionRate}%).`
+        ? (timingUrgency === 'expired'
+            ? `انتهت النافذة المثالية للتلقيح (${hoursSinceOnset} ساعة منذ البداية، نسبة الإخصاب المتوقعة: ${conceptionRate}%).`
+            : `أفضل وقت للتلقيح: خلال الـ ${remainingHoursInWindow} ساعة القادمة (نسبة نجاح الإخصاب المتوقعة: ${conceptionRate}%).`)
         : 'البقرة في مرحلة راحة تناسلية ولا تتطلب تدخلاً حالياً.'
     }
   };

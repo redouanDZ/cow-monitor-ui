@@ -47,6 +47,27 @@
   --warning-light: #fffbeb;
   --warning-border: #fcd34d;
   --warning-text: #92400e;
+
+  /* Estrus 4-Stage Color System (distinct from healthy green & disease red) */
+  --estrus-prepare: #0284c7;
+  --estrus-prepare-bg: #f0f9ff;
+  --estrus-prepare-border: #7dd3fc;
+  --estrus-prepare-text: #075985;
+
+  --estrus-optimal: #b45309;
+  --estrus-optimal-bg: #fef3c7;
+  --estrus-optimal-border: #f59e0b;
+  --estrus-optimal-text: #78350f;
+
+  --estrus-late: #c2410c;
+  --estrus-late-bg: #ffedd5;
+  --estrus-late-border: #fb923c;
+  --estrus-late-text: #9a3412;
+
+  --estrus-expired: #475569;
+  --estrus-expired-bg: #f1f5f9;
+  --estrus-expired-border: #cbd5e1;
+  --estrus-expired-text: #334155;
   
   --info: #0284c7;
   --info-light: #f0f9ff;
@@ -125,6 +146,27 @@
   --warning-light: rgba(245, 158, 11, 0.15);
   --warning-border: rgba(245, 158, 11, 0.35);
   --warning-text: #fde68a;
+
+  /* Estrus 4-Stage Color System (Dark) */
+  --estrus-prepare: #38bdf8;
+  --estrus-prepare-bg: rgba(56, 189, 248, 0.16);
+  --estrus-prepare-border: rgba(56, 189, 248, 0.45);
+  --estrus-prepare-text: #bae6fd;
+
+  --estrus-optimal: #fbbf24;
+  --estrus-optimal-bg: rgba(251, 191, 36, 0.18);
+  --estrus-optimal-border: rgba(251, 191, 36, 0.5);
+  --estrus-optimal-text: #fef08a;
+
+  --estrus-late: #fb923c;
+  --estrus-late-bg: rgba(251, 146, 60, 0.18);
+  --estrus-late-border: rgba(251, 146, 60, 0.45);
+  --estrus-late-text: #fed7aa;
+
+  --estrus-expired: #94a3b8;
+  --estrus-expired-bg: rgba(148, 163, 184, 0.16);
+  --estrus-expired-border: rgba(148, 163, 184, 0.4);
+  --estrus-expired-text: #cbd5e1;
   
   --info: #38bdf8;
   --info-light: rgba(56, 189, 248, 0.15);
@@ -191,6 +233,27 @@
     --warning-light: rgba(245, 158, 11, 0.15);
     --warning-border: rgba(245, 158, 11, 0.35);
     --warning-text: #fde68a;
+
+    /* Estrus 4-Stage Color System (System Dark) */
+    --estrus-prepare: #38bdf8;
+    --estrus-prepare-bg: rgba(56, 189, 248, 0.16);
+    --estrus-prepare-border: rgba(56, 189, 248, 0.45);
+    --estrus-prepare-text: #bae6fd;
+
+    --estrus-optimal: #fbbf24;
+    --estrus-optimal-bg: rgba(251, 191, 36, 0.18);
+    --estrus-optimal-border: rgba(251, 191, 36, 0.5);
+    --estrus-optimal-text: #fef08a;
+
+    --estrus-late: #fb923c;
+    --estrus-late-bg: rgba(251, 146, 60, 0.18);
+    --estrus-late-border: rgba(251, 146, 60, 0.45);
+    --estrus-late-text: #fed7aa;
+
+    --estrus-expired: #94a3b8;
+    --estrus-expired-bg: rgba(148, 163, 184, 0.16);
+    --estrus-expired-border: rgba(148, 163, 184, 0.4);
+    --estrus-expired-text: #cbd5e1;
     
     --info: #38bdf8;
     --info-light: rgba(56, 189, 248, 0.15);

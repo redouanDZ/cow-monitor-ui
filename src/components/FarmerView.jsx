@@ -9,6 +9,7 @@ import {
   Sun
 } from 'lucide-react';
 import { useLanguage } from '../context/useLanguage';
+import { getCowEstrusStage } from '../utils/estrusStages';
 
 const CameraScannerModal = React.lazy(() => import('./CameraScannerModal'));
 
@@ -228,20 +229,43 @@ export default function FarmerView({ cows, alerts = [], farmStats = null, onSele
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '14px', marginTop: '16px' }}>
-          {heatCows.map(cow => (
-            <div key={cow.id} className="farmer-cow-item" style={{ borderInlineStart: '6px solid var(--warning)', padding: '14px', background: 'var(--on-accent)', borderRadius: '12px' }}>
+          {heatCows.map(cow => {
+            const stage = getCowEstrusStage(cow);
+            const borderColor = stage ? stage.colorVar : 'var(--warning)';
+            const bgTint = stage ? stage.bgVar : 'var(--warning-light)';
+            const textColor = stage ? stage.textVar : 'var(--warning-text)';
+            const borderTint = stage ? stage.borderVar : 'var(--warning-border)';
+            return (
+            <div key={cow.id} className="farmer-cow-item" style={{ borderInlineStart: `6px solid ${borderColor}`, padding: '14px', background: 'var(--on-accent)', borderRadius: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <div className="farmer-tag-badge farmer-tag-amber">
+                  <div className="farmer-tag-badge" style={{ background: bgTint, color: textColor, border: `1.5px solid ${borderTint}` }}>
                     #{cow.tagNumber}
                   </div>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                       <h4 style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', margin: 0 }}>{cow.name}</h4>
+                      {stage && (
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: '800',
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            background: bgTint,
+                            color: textColor,
+                            border: `1px solid ${borderTint}`
+                          }}
+                        >
+                          {tr(stage.arShort, stage.frShort)} ({stage.rangeLabel})
+                        </span>
+                      )}
                       {getCowReviewBadge(cow, 'estrus')}
                     </div>
-                    <div style={{ fontSize: '13px', color: 'var(--warning-text)', fontWeight: '700', marginTop: '2px' }}>
-                      {tr('وقت التلقيح الأنسب: خلال 6 ساعات القادمة', 'Moment optimal d’IA : dans les 6 prochaines heures')}
+                    <div style={{ fontSize: '13px', color: textColor, fontWeight: '700', marginTop: '2px' }}>
+                      {stage
+                        ? `${tr(stage.arAction, stage.frAction)}${stage.key !== 'expired' ? ` • ${tr('متبقي', 'Restant')} ${stage.hoursRemaining}h` : ''}`
+                        : tr('وقت التلقيح الأنسب: خلال 6 ساعات القادمة', 'Moment optimal d’IA : dans les 6 prochaines heures')}
                     </div>
                     <div style={{ fontSize: '12px', color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
                       <MapPin size={13} />
@@ -254,13 +278,14 @@ export default function FarmerView({ cows, alerts = [], farmStats = null, onSele
                   onClick={() => onSelectCow(cow)} 
                   className="action-btn"
                   aria-label={tr(`تفاصيل تلقيح البقرة #${cow.tagNumber}`, `Détails IA vache #${cow.tagNumber}`)}
-                  style={{ padding: '10px 16px', fontSize: '13.5px', background: 'var(--warning-light)', color: 'var(--warning-text)', borderColor: 'var(--warning-border)', minHeight: '44px' }}
+                  style={{ padding: '10px 16px', fontSize: '13.5px', background: bgTint, color: textColor, borderColor: borderTint, minHeight: '44px' }}
                 >
                   {tr('تفاصيل التلقيح', 'Détails IA')}
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

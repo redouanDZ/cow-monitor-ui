@@ -15,6 +15,7 @@ import { useAuth } from '../context/useAuth';
 import { useLanguage } from '../context/useLanguage';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import CowTelemetryChart from './CowTelemetryChart';
+import EstrusStageTracker from './EstrusStageTracker';
 
 const EVENT_TYPE_LABELS = {
   estrus: { ar: 'شياع / شبق (Estrus)', fr: 'Chaleurs (Estrus)' },
@@ -518,6 +519,7 @@ export default function CowDetailModal({ cow, onClose, onRefresh }) {
                     ? tr('جاهزة للتلقيح (ذروة الحركة والنشاط مع ارتفاع طفيف بالحرارة)', 'Prête pour insémination (pic d’activité)')
                     : tr('مرحلة مستقرة خارج فترة الشياع النشط.', 'Phase stable hors période de chaleurs.'))}
               </p>
+              <EstrusStageTracker cow={currentCow} />
             </div>
 
             {currentCow.aiPredictions?.healthRisk && (

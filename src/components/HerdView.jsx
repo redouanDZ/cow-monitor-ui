@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useLanguage } from '../context/useLanguage';
+import { getCowEstrusStage } from '../utils/estrusStages';
 
 export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
   const { hasPermission } = useAuth();
@@ -47,7 +48,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
     return matchesSearch && matchesGroup && matchesStatus;
   });
 
-  const getStatusBadge = (status, label) => {
+  const getStatusBadge = (status, label, cow = null) => {
     const displayLabel = tStatus(status, label);
     switch (status) {
       case 'lactating': 
@@ -57,13 +58,34 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
             <span>{displayLabel}</span>
           </span>
         );
-      case 'estrus': 
+      case 'estrus': {
+        const stage = getCowEstrusStage(cow);
+        if (stage) {
+          return (
+            <span
+              className="badge"
+              title={`${tr(stage.arAction, stage.frAction)} (${stage.rangeLabel})`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                background: stage.bgVar,
+                color: stage.textVar,
+                border: `1px solid ${stage.borderVar}`
+              }}
+            >
+              <Flame size={13} aria-hidden="true" />
+              <span>{tr(stage.arShort, stage.frShort)}</span>
+            </span>
+          );
+        }
         return (
           <span className="badge badge-estrus" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <Flame size={13} aria-hidden="true" />
             <span>{displayLabel}</span>
           </span>
         );
+      }
       case 'treatment': 
         return (
           <span className="badge badge-treatment" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -242,7 +264,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{cow.breed}</div>
                   </div>
                 </div>
-                {getStatusBadge(cow.status, cow.statusLabel)}
+                {getStatusBadge(cow.status, cow.statusLabel, cow)}
               </div>
 
               {/* Group & Collar Info */}
@@ -314,7 +336,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
                   <td data-label={tr('اسم البقرة', 'Nom')} style={{ fontWeight: 'bold' }}>{cow.name}</td>
                   <td data-label={tr('السلالة', 'Race')} style={{ color: 'var(--text-muted)' }}>{tLabel(cow.breed)}</td>
                   <td data-label={tr('الحظيرة', 'Lot')}>{tLabel(cow.group)}</td>
-                  <td data-label={tr('الحالة', 'Statut')}>{getStatusBadge(cow.status, cow.statusLabel)}</td>
+                  <td data-label={tr('الحالة', 'Statut')}>{getStatusBadge(cow.status, cow.statusLabel, cow)}</td>
                   <td data-label={tr('درجة الحرارة', 'Température')} style={{ fontWeight: 'bold', color: cow.temperature > 39.3 ? 'var(--critical)' : 'inherit' }}>
                     {cow.temperature}°C
                   </td>
