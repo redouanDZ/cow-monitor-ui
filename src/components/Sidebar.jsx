@@ -2,13 +2,13 @@ import React, { useRef } from 'react';
 import { 
   Tractor,
   LayoutDashboard, 
-  Users, 
   Bell, 
   Cpu, 
   Sliders, 
   ShieldCheck,
   X
 } from 'lucide-react';
+import { CowIcon } from './FarmIcons';
 import { useAuth } from '../context/useAuth';
 import { useLanguage } from '../context/useLanguage';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
@@ -25,7 +25,7 @@ export default function Sidebar({ activeTab, setActiveTab, unreadAlertsCount, fa
   const menuItems = [
     { id: 'farmer', label: tr('وضع الفلاح البسيط', 'Mode Éleveur'), icon: Tractor, isFarmer: true },
     { id: 'dashboard', label: tr('لوحة القيادة والتحليلات', 'Tableau de bord'), icon: LayoutDashboard },
-    { id: 'herd', label: tr('إدارة قطيع الأبقار', 'Gestion du troupeau'), icon: Users },
+    { id: 'herd', label: tr('إدارة قطيع الأبقار', 'Gestion du troupeau'), icon: CowIcon },
     { id: 'alerts', label: tr('مركز التنبيهات والإنذار', 'Centre d’alertes'), icon: Bell, badge: unreadAlertsCount },
     ...(isVetOrAdmin ? [{ id: 'quality', label: tr('جودة التنبيهات والذكاء الاصطناعي', 'Qualité des alertes & IA'), icon: ShieldCheck }] : []),
     { id: 'devices', label: tr('أجهزة وأطواق ESP32', 'Colliers ESP32'), icon: Cpu },

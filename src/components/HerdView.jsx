@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Heart,
-  PauseCircle,
+  DropletOff,
   Clock
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
@@ -74,7 +74,7 @@ export default function HerdView({ cows, onSelectCow, onAddCowClick }) {
       case 'dry': 
         return (
           <span className="badge badge-dry" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <PauseCircle size={13} aria-hidden="true" />
+            <DropletOff size={13} aria-hidden="true" />
             <span>{displayLabel}</span>
           </span>
         );

@@ -1,6 +1,5 @@
 import React from 'react';
 import { 
-  Users, 
   Flame, 
   HeartPulse, 
   Thermometer, 
@@ -11,6 +10,7 @@ import {
   Milk,
   ChevronLeft
 } from 'lucide-react';
+import { CowIcon } from './FarmIcons';
 import { useLanguage } from '../context/useLanguage';
 
 export default function DashboardView({ farmStats, cows = [], onSelectCow, setActiveTab }) {
@@ -74,7 +74,7 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
             aria-label={tr('استعراض القطيع الكامل', 'Voir tout le troupeau')}
             style={{ minHeight: '44px' }}
           >
-            <Users size={16} />
+            <CowIcon size={16} />
             <span>{tr('استعراض القطيع الكامل', 'Voir tout le troupeau')}</span>
           </button>
         </div>
@@ -92,7 +92,7 @@ export default function DashboardView({ farmStats, cows = [], onSelectCow, setAc
             </div>
           </div>
           <div className="metric-icon-box" style={NEUTRAL_BOX}>
-            <Users size={24} />
+            <CowIcon size={24} />
           </div>
         </div>
 

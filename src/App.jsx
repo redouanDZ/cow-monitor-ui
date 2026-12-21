@@ -36,11 +36,11 @@ const SuspenseLoader = () => (
 import { 
   Bell, 
   LogOut, 
-  Building2, 
   AlertCircle,
   Menu,
   Languages
 } from 'lucide-react';
+import { BarnIcon } from './components/FarmIcons';
 
 const isMockEnabled = Boolean(import.meta.env.DEV && (import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_USE_MOCK === true));
 
@@ -494,7 +494,7 @@ export default function App() {
             {/* Farm Switcher Dropdown */}
             {memberships && memberships.length > 1 ? (
               <div className="top-pill-box top-farm-box" style={{ padding: '4px 10px' }}>
-                <Building2 size={16} color="var(--text-dim)" />
+                <BarnIcon size={16} color="var(--text-dim)" />
                 <select
                   value={activeFarmId || ''}
                   onChange={handleFarmSwitch}
@@ -511,7 +511,7 @@ export default function App() {
               </div>
             ) : (
               <div className="top-pill-box top-farm-box">
-                <Building2 size={16} color="var(--text-dim)" />
+                <BarnIcon size={16} color="var(--text-dim)" />
                 <span>{activeFarm?.name || tr('المزرعة الحالية', 'Ferme actuelle')}</span>
               </div>
             )}
