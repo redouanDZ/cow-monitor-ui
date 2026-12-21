@@ -125,7 +125,7 @@ export default function LoginView() {
                 required
                 style={{
                   width: '100%',
-                  padding: '12px 40px 12px 14px',
+                  padding: lang === 'fr' ? '12px 14px 12px 44px' : '12px 44px 12px 14px',
                   borderRadius: '12px',
                   border: '1px solid var(--border-subtle)',
                   background: 'var(--bg-input)',
@@ -134,12 +134,10 @@ export default function LoginView() {
                   outline: 'none',
                   transition: 'all 0.2s',
                   direction: 'ltr',
-                  textAlign: lang === 'fr' ? 'left' : 'right',
-                  paddingInlineStart: '40px',
-                  paddingInlineEnd: '14px'
+                  textAlign: lang === 'fr' ? 'left' : 'right'
                 }}
               />
-              <Mail size={18} color="var(--text-dim)" style={{ position: 'absolute', insetInlineStart: '14px', top: '14px', pointerEvents: 'none' }} />
+              <Mail size={18} color="var(--text-dim)" style={{ position: 'absolute', insetInlineStart: '14px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
             </div>
           </div>
 
@@ -160,7 +158,7 @@ export default function LoginView() {
                 required
                 style={{
                   width: '100%',
-                  padding: '12px 40px 12px 40px',
+                  padding: lang === 'fr' ? '12px 56px 12px 44px' : '12px 44px 12px 56px',
                   borderRadius: '12px',
                   border: '1px solid var(--border-subtle)',
                   background: 'var(--bg-input)',
@@ -172,7 +170,7 @@ export default function LoginView() {
                   textAlign: lang === 'fr' ? 'left' : 'right'
                 }}
               />
-              <Lock size={18} color="var(--text-dim)" style={{ position: 'absolute', insetInlineStart: '14px', top: '14px', pointerEvents: 'none' }} />
+              <Lock size={18} color="var(--text-dim)" style={{ position: 'absolute', insetInlineStart: '14px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
