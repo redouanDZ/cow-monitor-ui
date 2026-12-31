@@ -260,7 +260,11 @@ export function createAlertsRouter(broadcast) {
   router.get('/:id/reviews', validateIdParam('id'), (req, res) => {
     try {
       const farmId = req.farmId || 'farm-default';
-      const alert = db.prepare('SELECT id FROM alerts WHERE id = ? AND farm_id = ?').get(req.params.id, farmId);
+      const userRole = (req.userRole || '').toLowerCase();
+      const canSeeShadow = Boolean(req.user?.is_system_admin) || userRole === 'vet' || userRole === 'owner';
+      const alert = canSeeShadow
+        ? db.prepare('SELECT id FROM alerts WHERE id = ? AND farm_id = ?').get(req.params.id, farmId)
+        : db.prepare('SELECT id FROM alerts WHERE id = ? AND farm_id = ? AND (is_shadow = 0 OR is_shadow IS NULL)').get(req.params.id, farmId);
       if (!alert) {
         return res.status(404).json({ success: false, error: 'التنبيه غير موجود' });
       }
@@ -285,8 +289,12 @@ export function createAlertsRouter(broadcast) {
   router.post('/:id/acknowledge', requirePermission(PERMISSIONS.ACKNOWLEDGE_ALERTS), validateIdParam('id'), (req, res) => {
     try {
       const farmId = req.farmId || 'farm-default';
+      const userRole = (req.userRole || '').toLowerCase();
+      const canSeeShadow = Boolean(req.user?.is_system_admin) || userRole === 'vet' || userRole === 'owner';
 
-      const alert = db.prepare('SELECT id, cow_id, title FROM alerts WHERE id = ? AND farm_id = ?').get(req.params.id, farmId);
+      const alert = canSeeShadow
+        ? db.prepare('SELECT id, cow_id, title FROM alerts WHERE id = ? AND farm_id = ?').get(req.params.id, farmId)
+        : db.prepare('SELECT id, cow_id, title FROM alerts WHERE id = ? AND farm_id = ? AND (is_shadow = 0 OR is_shadow IS NULL)').get(req.params.id, farmId);
       if (!alert) {
         return res.status(404).json({ success: false, error: 'التنبيه غير موجود في هذه المزرعة' });
       }

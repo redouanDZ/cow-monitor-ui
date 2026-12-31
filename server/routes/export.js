@@ -95,6 +95,7 @@ export function createExportRouter() {
         ) r ON a.id = r.alert_id
         ${alertWhere}
         ORDER BY a.created_at ASC
+        LIMIT 50000
       `).all(...alertParams);
 
       // 4. Fetch manual events
@@ -106,6 +107,7 @@ export function createExportRouter() {
         FROM manual_events
         ${manualWhere}
         ORDER BY occurred_at ASC
+        LIMIT 50000
       `).all(...manualParams);
 
       // 5. Fetch inseminations
@@ -117,6 +119,7 @@ export function createExportRouter() {
         FROM insemination_outcomes
         ${insemWhere}
         ORDER BY inseminated_at ASC
+        LIMIT 50000
       `).all(...insemParams);
 
       logAudit(req.user?.id, farmId, 'EXPORT_DATASET', 'farm', farmId, { format: fmt }, req.ip);

@@ -310,7 +310,13 @@ export function createCowsRouter(broadcast) {
         WHERE id = ? AND farm_id = ?
       `).run(cleanName, cleanGroup, cleanBreed, cleanStatus, cleanStatusLabel, cow.id, farmId);
 
-      logAudit(req.user?.id, farmId, 'UPDATE_COW', 'cow', cow.id, req.body, req.ip);
+      const sanitizedChanges = {
+        ...(cleanName !== null ? { name: cleanName } : {}),
+        ...(cleanGroup !== null ? { group: cleanGroup } : {}),
+        ...(cleanBreed !== null ? { breed: cleanBreed } : {}),
+        ...(cleanStatus !== null ? { status: cleanStatus } : {})
+      };
+      logAudit(req.user?.id, farmId, 'UPDATE_COW', 'cow', cow.id, sanitizedChanges, req.ip);
 
       return res.json({ success: true, message: 'تم تحديث بيانات البقرة بنجاح' });
     } catch (err) {

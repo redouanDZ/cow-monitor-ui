@@ -51,15 +51,18 @@ function pruneAndRecordDuplicate(key, now) {
  */
 export function logSecurityEvent(type, severity, deviceId, message, ip, farmId = null) {
   try {
+    const safeDeviceId = String(deviceId || 'unknown').slice(0, 64);
+    const safeMessage = String(message || '').slice(0, 300);
+    const safeIp = String(ip || 'internal').slice(0, 64);
     let resolvedFarmId = farmId;
-    if (!resolvedFarmId && deviceId && deviceId !== 'unknown') {
-      const dev = db.prepare('SELECT farm_id FROM devices WHERE device_id = ?').get(deviceId);
+    if (!resolvedFarmId && safeDeviceId && safeDeviceId !== 'unknown') {
+      const dev = db.prepare('SELECT farm_id FROM devices WHERE device_id = ?').get(safeDeviceId);
       if (dev?.farm_id) resolvedFarmId = dev.farm_id;
     }
     db.prepare(`
       INSERT INTO security_audit_logs (event_type, severity, device_id, message, client_ip, farm_id)
       VALUES (?, ?, ?, ?, ?, ?)
-    `).run(type, severity, deviceId || 'unknown', message, ip || 'internal', resolvedFarmId || 'farm-default');
+    `).run(type, severity, safeDeviceId, safeMessage, safeIp, resolvedFarmId || 'farm-default');
   } catch {
     // Fail silently if table not yet migrated
   }
@@ -174,13 +177,16 @@ export function verifyTelemetryPacket(body, { clientIp = 'internal', clientSigna
     pruneAndRecordRateLimit(ipRateLimitMap, clientIp, now);
   }
 
-  const preAuthKey = `${clientIp}:${deviceId}`;
-  const lastPreAuthTime = preAuthDeviceIpRateMap.get(preAuthKey);
-  if (lastPreAuthTime && (now - lastPreAuthTime < MIN_INTERVAL_MS)) {
-    logSecurityEvent('RATE_LIMIT_EXCEEDED', 'warning', deviceId, `إرسال سريع غير طبيعي (${now - lastPreAuthTime}ms)`, clientIp);
-    return { ok: false, status: 429, error: 'SECURITY_RATE_LIMIT: Packet sent too quickly, please adhere to transmission interval.' };
+  // في MQTT (بدون IP حقيقي للمرسل) لا نحجب deviceId قبل التحقق من التوقيع لمنع تسميم/تعطيل الطوق الشرعي
+  if (!skipIpRateLimit) {
+    const preAuthKey = `${clientIp}:${deviceId}`;
+    const lastPreAuthTime = preAuthDeviceIpRateMap.get(preAuthKey);
+    if (lastPreAuthTime && (now - lastPreAuthTime < MIN_INTERVAL_MS)) {
+      logSecurityEvent('RATE_LIMIT_EXCEEDED', 'warning', deviceId, `إرسال سريع غير طبيعي (${now - lastPreAuthTime}ms)`, clientIp);
+      return { ok: false, status: 429, error: 'SECURITY_RATE_LIMIT: Packet sent too quickly, please adhere to transmission interval.' };
+    }
+    pruneAndRecordRateLimit(preAuthDeviceIpRateMap, preAuthKey, now);
   }
-  pruneAndRecordRateLimit(preAuthDeviceIpRateMap, preAuthKey, now);
 
   // 3. التحقق الإلزامي من الـ Timestamp (منع إعادة الإرسال وانجراف الوقت)
   if (!timestamp || typeof timestamp !== 'string') {
@@ -208,14 +214,21 @@ export function verifyTelemetryPacket(body, { clientIp = 'internal', clientSigna
   // الترتيب المعياري الموثق لكافة حقول القياس (مع الحفاظ على التوافق الخلفي):
   // كل مرشّح يحمل بيانات وصفية: هل يغطّي التوقيع حقل bootId؟ (يُستخدم لاحقاً لمنع حقن bootId غير موقّع)
   const candidates = [];
-  const addCandidate = (str, { hasBoot = false } = {}) => candidates.push({ str, hasBoot });
+  const addCandidate = (str, { hasBoot = false, hasAmbient = false } = {}) => candidates.push({ str, hasBoot, hasAmbient });
   const hasRumination = ruminationMinutes !== undefined && ruminationMinutes !== null;
+  const hasAmbient = ambientTempInput !== undefined && ambientTempInput !== null;
   if (seq !== undefined && seq !== null) {
     if (hasRumination) {
       if (effectiveBootId) {
         addCandidate(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}:${seq}:${effectiveBootId}`, { hasBoot: true });
       }
       addCandidate(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}:${seq}`);
+    }
+    if (hasAmbient) {
+      if (effectiveBootId) {
+        addCandidate(`${deviceId}:${timestamp}:${temperature}:${ambientTempInput}:${activityIndex}:${battery}:${rssi}:${seq}:${effectiveBootId}`, { hasBoot: true, hasAmbient: true });
+      }
+      addCandidate(`${deviceId}:${timestamp}:${temperature}:${ambientTempInput}:${activityIndex}:${battery}:${rssi}:${seq}`, { hasAmbient: true });
     }
     if (effectiveBootId) {
       addCandidate(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${battery}:${rssi}:${seq}:${effectiveBootId}`, { hasBoot: true });
@@ -224,6 +237,9 @@ export function verifyTelemetryPacket(body, { clientIp = 'internal', clientSigna
   } else {
     if (hasRumination) {
       addCandidate(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${ruminationMinutes}:${battery}:${rssi}`);
+    }
+    if (hasAmbient) {
+      addCandidate(`${deviceId}:${timestamp}:${temperature}:${ambientTempInput}:${activityIndex}:${battery}:${rssi}`, { hasAmbient: true });
     }
     addCandidate(`${deviceId}:${timestamp}:${temperature}:${activityIndex}:${battery}:${rssi}`);
   }
@@ -237,6 +253,7 @@ export function verifyTelemetryPacket(body, { clientIp = 'internal', clientSigna
     return { ok: false, status: 401, error: 'SECURITY_UNAUTHORIZED: Device is not registered' };
   }
 
+  // في مسار LoRa فقط: يُسمح بمفتاح البوابة الميدانية (LORA_GATEWAY_SECRET) لأن البوابة تعيد توقيع إطارات RF المجمّعة
   const candidateSecrets = [];
   if (deviceSecret) candidateSecrets.push(deviceSecret);
   if (gatewaySecret) candidateSecrets.push(gatewaySecret);

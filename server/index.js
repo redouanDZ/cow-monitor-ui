@@ -160,10 +160,15 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 
 function broadcast(payload, targetFarmId = null) {
   const message = JSON.stringify(payload);
+  const isShadowAlert = payload?.event === 'NEW_SHADOW_ALERT';
   wss.clients.forEach(client => {
     if (client.readyState === WebSocket.OPEN) {
       // Stream only to clients belonging to target farm, or to system administrators
       if (!targetFarmId || client.isSystemAdmin || client.farmId === targetFarmId) {
+        // Never leak Shadow Mode alerts to farmer role over WebSocket
+        if (isShadowAlert && !client.isSystemAdmin && client.role !== 'vet' && client.role !== 'owner') {
+          return;
+        }
         try {
           client.send(message);
         } catch {
@@ -244,18 +249,20 @@ server.on('upgrade', (request, socket, head) => {
     // Verify farm membership on upgrade for non-system-admin users
     const isAdmin = Boolean(session.is_system_admin);
     let resolvedFarmId = session.active_farm_id;
+    let resolvedRole = isAdmin ? 'owner' : 'farmer';
     if (!isAdmin) {
       if (!resolvedFarmId) {
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
         socket.destroy();
         return;
       }
-      const memberCheck = db.prepare('SELECT 1 FROM memberships WHERE user_id = ? AND farm_id = ?').get(session.user_id, resolvedFarmId);
+      const memberCheck = db.prepare('SELECT role FROM memberships WHERE user_id = ? AND farm_id = ?').get(session.user_id, resolvedFarmId);
       if (!memberCheck) {
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
         socket.destroy();
         return;
       }
+      resolvedRole = memberCheck.role;
     } else if (!resolvedFarmId) {
       resolvedFarmId = 'farm-default';
     }
@@ -280,6 +287,7 @@ server.on('upgrade', (request, socket, head) => {
       ws.sessionId = session.id;
       ws.tokenHash = tokenHash;
       ws.isSystemAdmin = isAdmin;
+      ws.role = resolvedRole;
       wss.emit('connection', ws, request);
     });
   } catch (err) {
@@ -348,7 +356,7 @@ const wsSessionCheckInterval = setInterval(() => {
 }, WS_VERIFY_INTERVAL_MS);
 wsSessionCheckInterval.unref();
 
-const terminateWebSockets = ({ type, sessionId, userId, farmId }) => {
+const terminateWebSockets = ({ type, sessionId, userId, farmId, role }) => {
   for (const client of wss.clients) {
     if (client.readyState === WebSocket.OPEN) {
       if (type === 'logout' && client.sessionId === sessionId) {
@@ -362,6 +370,7 @@ const terminateWebSockets = ({ type, sessionId, userId, farmId }) => {
         client.close(4001, 'Password changed');
       } else if (type === 'switch-farm' && client.sessionId === sessionId && farmId) {
         client.farmId = farmId;
+        if (role) client.role = role;
       } else if (type === 'remove-member' && client.userId === userId && client.farmId === farmId && !client.isSystemAdmin) {
         try { client.send(JSON.stringify({ event: 'SESSION_TERMINATED', reason: 'MEMBERSHIP_REMOVED' })); } catch {}
         client.close(4001, 'Farm membership removed');

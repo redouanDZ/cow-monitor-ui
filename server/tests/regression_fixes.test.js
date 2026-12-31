@@ -131,5 +131,78 @@ await testCase('R5. ربط القياسات بالبقرة يقتصر على م�
   assert(rec.cow_id === 'cow-r5-a' && rec.farm_id === 'farm-R5-A', `سُجّلت القراءة على ${JSON.stringify(rec)}`);
 });
 
+await testCase('R6. المزارع (farmer) لا يقرأ مراجعات ولا يؤكد تنبيه Shadow Mode', async () => {
+  const { createAlertsRouter } = await import('../routes/alerts.js');
+  const { createAuthenticatedSession } = await import('./helpers/session.js');
+  const { requireAuth, requireFarmMember } = await import('../middleware/auth.js');
+  const app = express();
+  app.use(express.json());
+  app.use(cookieParser());
+  app.use('/api/auth', createAuthRouter());
+  app.use('/api/alerts', requireAuth, requireFarmMember, createAlertsRouter(null));
+  const srv = await new Promise(res => { const s = app.listen(0, '127.0.0.1', () => res(s)); });
+  try {
+    const base = `http://127.0.0.1:${srv.address().port}`;
+    const shadowRes = db.prepare(`
+      INSERT INTO alerts (cow_id, tag_number, cow_name, type, severity, title, description, farm_id, is_shadow)
+      VALUES (NULL, 'S1', 'Shadow', 'fever', 'critical', '[Shadow] Test', 'desc', 'farm-default', 1)
+    `).run();
+    const shadowId = shadowRes.lastInsertRowid;
+    const farmer = await createAuthenticatedSession(base, { role: 'farmer', farmId: 'farm-default' });
+    const rReviews = await fetch(`${base}/api/alerts/${shadowId}/reviews`, { headers: { Cookie: farmer.cookie } });
+    assert(rReviews.status === 404, `كان يجب إخفاء مراجعات Shadow بـ 404، النتيجة: ${rReviews.status}`);
+    const rAck = await fetch(`${base}/api/alerts/${shadowId}/acknowledge`, {
+      method: 'POST', headers: { Cookie: farmer.cookie, Origin: base }
+    });
+    assert(rAck.status === 404, `كان يجب رفض تأكيد تنبيه Shadow بـ 404، النتيجة: ${rAck.status}`);
+    const rowAfter = db.prepare('SELECT acknowledged FROM alerts WHERE id = ?').get(shadowId);
+    assert(rowAfter.acknowledged === 0, 'لا يجوز تغيير حالة تنبيه Shadow من قبل farmer');
+  } finally { srv.close(); }
+});
+
+await testCase('R7. رمز إعادة تعيين كلمة المرور لا يُستهلك مرتين بالتوازي (TOCTOU)', async () => {
+  process.env.RATE_LIMIT_DISABLED = '1';
+  clearLoginRateLimits();
+  const app = express();
+  app.use(express.json());
+  app.use(cookieParser());
+  app.use('/api/auth', createAuthRouter());
+  const srv = await new Promise(res => { const s = app.listen(0, '127.0.0.1', () => res(s)); });
+  try {
+    const base = `http://127.0.0.1:${srv.address().port}`;
+    db.prepare('INSERT INTO users (id, email, name, password_hash) VALUES (?, ?, ?, ?)')
+      .run('usr-reset-r7', 'reset-r7@test.local', 'R7', await hashPassword('InitialStrong-11'));
+    const rawToken = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    db.prepare('INSERT INTO password_resets (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
+      .run('rst-r7', 'usr-reset-r7', tokenHash, new Date(Date.now() + 3600 * 1000).toISOString());
+    const callReset = (pw) => fetch(`${base}/api/auth/reset-password`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: rawToken, newPassword: pw })
+    });
+    const [r1, r2] = await Promise.all([callReset('NewStrongPass-11'), callReset('NewStrongPass-22')]);
+    const statuses = [r1.status, r2.status].sort();
+    assert(statuses[0] === 200 && statuses[1] === 409, `يجب أن ينجح طلب واحد فقط ويُرفض الآخر بـ 409: ${statuses}`);
+  } finally { srv.close(); }
+});
+
+await testCase('R8. رسالة MQTT غير موثّقة لا تحجب الطوق الشرعي (No pre-auth poisoning)', async () => {
+  const { processMqttTelemetryMessage } = await import('../services/mqttIngest.js');
+  const id = 'ESP32-REG-R8';
+  const secret = addDevice(id);
+  const ts = new Date().toISOString();
+  // رسالة مهاجم غير موقعة على MQTT
+  const bad = processMqttTelemetryMessage(JSON.stringify({
+    deviceId: id, timestamp: ts, temperature: 38.6, activityIndex: 100, battery: 90, rssi: -60, signature: '0'.repeat(64)
+  }));
+  assert(!bad.ok && bad.status === 401, `يجب رفض الرسالة المزيفة بـ 401: ${JSON.stringify(bad)}`);
+  // رسالة الطوق الشرعية مباشرةً بعدها يجب أن تنجح
+  const goodSig = hmac(secret, `${id}:${ts}:38.6:100:90:-60`);
+  const good = processMqttTelemetryMessage(JSON.stringify({
+    deviceId: id, timestamp: ts, temperature: 38.6, activityIndex: 100, battery: 90, rssi: -60, signature: goodSig
+  }));
+  assert(good.ok && good.status === 200, `لا يجوز أن تحجب الرسالة المزيفة الطوق الشرعي: ${JSON.stringify(good)}`);
+});
+
 console.log(`\n🏁 [Regression Results] ${passed} passed, ${failed} failed.`);
 process.exit(failed ? 1 : 0);

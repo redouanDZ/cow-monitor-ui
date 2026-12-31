@@ -94,6 +94,7 @@ export const FR_MESSAGES = new Map(Object.entries({
  "تم إنشاء رابط الدعوة بنجاح، يمكنك نسخه ومشاركته مع العضو الجديد": "Lien d’invitation créé avec succès, vous pouvez le copier et le partager avec le nouveau membre",
  "تم إنهاء كافة جلسات الحساب على جميع الأجهزة": "Toutes les sessions du compte ont été terminées sur tous les appareils",
  "تم استخدام رابط الدعوة هذا مسبقاً": "Ce lien d’invitation a déjà été utilisé",
+ "تم استخدام رمز إعادة التعيين مسبقاً": "Ce jeton de réinitialisation a déjà été utilisé",
  "تم تأكيد التنبيه": "Alerte confirmée",
  "تم تأكيد الحمل بنجاح ✓": "Gestation confirmée avec succès ✓",
  "تم تجاوز الحد الأقصى للطلبات المسموحة، يرجى المحاولة لاحقاً.": "Nombre maximal de requêtes autorisées dépassé, veuillez réessayer plus tard.",

@@ -202,7 +202,7 @@ export function createAuthRouter(onLogout = null) {
       db.prepare(`
         INSERT INTO sessions (id, token_hash, user_id, active_farm_id, expires_at, ip, user_agent)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(sessionId, tokenHash, user.id, activeFarmId, expiresAt, clientIp, req.headers['user-agent'] || 'unknown');
+      `).run(sessionId, tokenHash, user.id, activeFarmId, expiresAt, clientIp, String(req.headers['user-agent'] || 'unknown').slice(0, 512));
 
       // إرسال الكوكيز المشفرة الآمنة
       res.cookie('cowmonitor_session', sessionToken, getSessionCookieOptions());
@@ -325,7 +325,7 @@ export function createAuthRouter(onLogout = null) {
       logAudit(req.user.id, farmId, 'SWITCH_FARM', 'farm', farmId, { newFarm: farm.name }, req.ip);
 
       if (typeof onLogout === 'function') {
-        try { onLogout({ type: 'switch-farm', sessionId: req.session.id, userId: req.user.id, farmId }); } catch {}
+        try { onLogout({ type: 'switch-farm', sessionId: req.session.id, userId: req.user.id, farmId, role }); } catch {}
       }
 
       return res.json({
@@ -620,11 +620,21 @@ export function createAuthRouter(onLogout = null) {
       }
 
       const newHash = await hashPassword(newPassword);
+      let resetRace = false;
       db.transaction(() => {
+        // استهلاك الرمز ذرياً لمنع استخدامه مرتين بالتوازي (TOCTOU)
+        const markUsed = db.prepare('UPDATE password_resets SET used_at = CURRENT_TIMESTAMP WHERE id = ? AND used_at IS NULL').run(resetRow.id);
+        if (markUsed.changes !== 1) {
+          resetRace = true;
+          return;
+        }
         db.prepare('UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?').run(newHash, resetRow.user_id);
-        db.prepare('UPDATE password_resets SET used_at = CURRENT_TIMESTAMP WHERE id = ?').run(resetRow.id);
         db.prepare('UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ?').run(resetRow.user_id);
       })();
+
+      if (resetRace) {
+        return res.status(409).json({ success: false, error: 'تم استخدام رمز إعادة التعيين مسبقاً' });
+      }
 
       logAudit(resetRow.user_id, null, 'PASSWORD_RESET', 'user', resetRow.user_id, null, req.ip);
 

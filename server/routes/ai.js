@@ -59,22 +59,31 @@ export function createAIRouter(_broadcast) {
         }
 
         try {
-          db.prepare(`
-            INSERT INTO ai_predictions (
-              cow_id, farm_id, model_type, prediction_score, confidence_level,
-              risk_label, recommended_action, lead_time_hours, features_snapshot
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `).run(
-            cow.id,
-            farmId,
-            modelType,
-            predictionScore,
-            0.92,
-            riskLabel,
-            action,
-            leadHours,
-            JSON.stringify(diagnostic.estrus.zScores)
-          );
+          // تجنّب تضخيم قاعدة البيانات عند تكرار طلب GET لنفس التشخيص خلال الساعة الأخيرة
+          const recent = db.prepare(`
+            SELECT id FROM ai_predictions
+            WHERE cow_id = ? AND farm_id = ? AND model_type = ? AND risk_label = ?
+              AND datetime(created_at) >= datetime('now', '-1 hour')
+            LIMIT 1
+          `).get(cow.id, farmId, modelType, riskLabel);
+          if (!recent) {
+            db.prepare(`
+              INSERT INTO ai_predictions (
+                cow_id, farm_id, model_type, prediction_score, confidence_level,
+                risk_label, recommended_action, lead_time_hours, features_snapshot
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `).run(
+              cow.id,
+              farmId,
+              modelType,
+              predictionScore,
+              0.92,
+              riskLabel,
+              action,
+              leadHours,
+              JSON.stringify(diagnostic.estrus.zScores)
+            );
+          }
         } catch {
           // ignore duplicate or non-critical log insert
         }

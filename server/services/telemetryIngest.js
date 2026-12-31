@@ -53,7 +53,11 @@ export function ingestTelemetryRecord(payload, { broadcast = null, networkMode =
 
   const rawPayloadStr = JSON.stringify(payload);
   const seqVal = seq !== undefined && !isNaN(parseInt(seq, 10)) ? parseInt(seq, 10) : null;
-  const fwVersion = firmwareVersion || dev?.firmware_version || defaultFwVersion;
+  // لا يُسمح لقيمة firmwareVersion غير الموقّعة بالكتابة فوق إصدار الجهاز المخزن
+  const sanitizedFw = (typeof firmwareVersion === 'string' && /^[A-Za-z0-9._-]{1,32}$/.test(firmwareVersion.trim()))
+    ? firmwareVersion.trim()
+    : null;
+  const fwVersion = dev?.firmware_version || sanitizedFw || defaultFwVersion;
 
   const runTx = db.transaction(() => {
     db.prepare(`
@@ -85,7 +89,7 @@ export function ingestTelemetryRecord(payload, { broadcast = null, networkMode =
         signal_rssi = COALESCE(excluded.signal_rssi, devices.signal_rssi),
         status = 'online',
         farm_id = COALESCE(devices.farm_id, excluded.farm_id),
-        firmware_version = COALESCE(excluded.firmware_version, devices.firmware_version),
+        firmware_version = COALESCE(devices.firmware_version, excluded.firmware_version),
         last_seen = excluded.last_seen
     `).run(`dev-${deviceId}`, deviceId, batVal, rssiVal, recordedAt, cow ? cow.id : null, fwVersion, targetFarmId);
 

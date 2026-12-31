@@ -87,6 +87,11 @@ export function createInseminationRouter(broadcast) {
         insemIso = new Date().toISOString();
       }
 
+      if (notes !== undefined && notes !== null && (typeof notes !== 'string' || notes.trim().length > 1000)) {
+        return res.status(400).json({ success: false, error: 'الملاحظات يجب أن تكون نصية ولا تتجاوز 1000 حرف' });
+      }
+      const cleanNotes = notes ? notes.trim() : null;
+
       const insertRes = db.prepare(`
         INSERT INTO insemination_outcomes (
           cow_id, alert_id, inseminated_at, notes, farm_id
@@ -95,7 +100,7 @@ export function createInseminationRouter(broadcast) {
         cow.id,
         validAlertId,
         insemIso,
-        notes ? String(notes).trim() : null,
+        cleanNotes,
         farmId
       );
 
@@ -107,7 +112,7 @@ export function createInseminationRouter(broadcast) {
         alertId: validAlertId,
         inseminatedAt: insemIso,
         pregnancyConfirmed: null,
-        notes: notes ? String(notes).trim() : null
+        notes: cleanNotes
       };
 
       logAudit(req.user?.id, farmId, 'RECORD_INSEMINATION', 'insemination', String(record.id), record, req.ip);
